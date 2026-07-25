@@ -11,7 +11,7 @@ module.exports = (env, argv) => {
   return {
     entry: path.resolve(__dirname, 'src', 'index.tsx'),
     output: {
-      path: path.resolve(__dirname, 'dist'),
+      path: path.resolve(__dirname, 'docs'),
       filename: isDev ? '[name].js' : '[name].[contenthash].js',
       publicPath: '/',                      // important for React Router
     },
@@ -87,7 +87,7 @@ module.exports = (env, argv) => {
         patterns: [
           {
             from: path.resolve(__dirname, 'public'),
-            to: path.resolve(__dirname, 'dist'),
+            to: path.resolve(__dirname, 'docs'),
             // don’t overwrite the generated HTML files
             filter: (resourcePath) => !/index\.html$/i.test(resourcePath)
           }
