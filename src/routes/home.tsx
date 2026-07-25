@@ -13,6 +13,11 @@ import Publications from "../components/Publications";
 // }
 
 export default function Home() {
+  const resumeLinks = [
+    { label: "PDF", href: "/assets/docs/David_Wong_Resume.pdf" },
+    { label: "HTML", href: "/assets/docs/David_Wong_Resume.html" },
+  ];
+
   const selfImages = [
     "/assets/self/img_1.jpg",
     "/assets/self/img_2.jpg",
@@ -106,10 +111,20 @@ export default function Home() {
             <span style={{ fontSize: "1.1em" }}>Email: david.wong@u.northwestern.edu</span>
             <br />
             <div style={{ fontSize: "1.1em", marginTop: 10 }}>
-              <a href="https://scholar.google.com/citations?user=PFAy4YkAAAAJ&hl=en" target="_blank" rel="noopener noreferrer">Google Scholar</a> /
-              <a href="https://github.com/dc-wong" target="_blank" rel="noopener noreferrer"> Github</a> /
-              <a href="https://www.linkedin.com/in/david-c-w-nu2027/" target="_blank" rel="noopener noreferrer"> LinkedIn</a> /
-              <a href="/assets/docs/David_Wong_Resume.pdf" target="_blank" rel="noopener noreferrer"> Resume</a>
+              <a href="https://scholar.google.com/citations?user=PFAy4YkAAAAJ&hl=en" target="_blank" rel="noopener noreferrer">Google Scholar</a> |
+              <a href="https://github.com/dc-wong" target="_blank" rel="noopener noreferrer"> Github</a> |
+              <a href="https://www.linkedin.com/in/david-c-w-nu2027/" target="_blank" rel="noopener noreferrer"> LinkedIn</a> |
+              <span>
+                {" "}Resume{" ("}
+                {resumeLinks.map((link, index) => (
+                  <span key={link.label}>
+                    <a href={link.href} target="_blank" rel="noopener noreferrer">
+                      {link.label}
+                    </a>
+                    {index < resumeLinks.length - 1 ? ", " : ")"}
+                  </span>
+                ))}
+              </span>
             </div>
           </div>
         </div>

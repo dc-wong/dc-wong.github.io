@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+
+<html lang="en-US">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>David C. Wong | Forward Deployed Engineer Resume</title>
+<style>
+    @page { size: Letter; margin: 0.40in 0.48in; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #fff;
+      color: #111;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 9.55pt;
+      line-height: 1.22;
+    }
+    main { width: 100%; margin: 0 auto; }
+    a { color: inherit; text-decoration: none; }
+    .resume-header {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 24px;
+      align-items: end;
+      margin-bottom: 9px;
+    }
+    .header-left { text-align: left; }
+    .header-right { text-align: right; }
+    h1 {
+      margin: 0 0 1px;
+      font-size: 20pt;
+      line-height: 1;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+    .header-line { font-size: 9.6pt; line-height: 1.15; }
+    section { margin-top: 7px; }
+    h2 {
+      margin: 0 0 4px;
+      padding-bottom: 1px;
+      border-bottom: 0.8px solid #111;
+      font-size: 10.6pt;
+      line-height: 1;
+      text-transform: uppercase;
+      letter-spacing: 0;
+      font-weight: 700;
+    }
+    .summary { margin: 0; }
+    .entry { margin-bottom: 6px; break-inside: avoid; }
+    .entry-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 9.65pt;
+    }
+    .entry-subhead {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-top: 0;
+      font-style: italic;
+    }
+    .right { white-space: nowrap; text-align: right; }
+    ul { margin: 2.5px 0 0 18px; padding: 0; }
+    li { margin: 0 0 2.1px; padding-left: 1px; }
+    .education-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 14px;
+      margin: 1px 0;
+    }
+    .education-row .degree { text-align: left; }
+    .education-row .gpa {
+      margin-left: auto;
+      text-align: right;
+      white-space: nowrap;
+      font-style: italic;
+    }
+    .education p, .skills p { margin: 2px 0; }
+    .skills strong { font-weight: 700; }
+    @media screen {
+      body { padding: 22px; background: #ececec; }
+      main {
+        max-width: 8.5in;
+        background: #fff;
+        padding: 0.43in 0.48in;
+        box-shadow: 0 2px 12px rgba(0,0,0,.12);
+      }
+    }
+    @media print { main { width: auto; } }
+
+    .key { font-weight: 700; }
+</style>
+<meta content="David C. Wong" name="author"/><meta content="Resume of David C. Wong for Forward Deployed Engineer roles, emphasizing production AI agents, data engineering, medical AI research, and Palantir Foundry." name="description"/><meta content="David C. Wong, Forward Deployed Engineer, FDE, Palantir Foundry, AIP, data engineering, AI agents, MCP, production deployment, pharmaceutical technology" name="keywords"/></head>
+<body>
+<main>
+<header aria-label="Contact information" class="resume-header"><div class="header-left"><h1>David C. Wong</h1><div class="header-line"><a href="mailto:david.wong@u.northwestern.edu" rel="noopener noreferrer" target="_blank">david.wong@u.northwestern.edu</a></div><div class="header-line">Chicago, IL</div></div><div class="header-right"><div class="header-line"><a href="https://www.linkedin.com/in/david-c-w-nu2027" rel="noopener noreferrer" target="_blank">linkedin.com/in/david-c-w-nu2027</a></div><div class="header-line"><a href="https://dc-wong.github.io/" rel="noopener noreferrer" target="_blank">dc-wong.github.io</a></div><div class="header-line">(312) 721-6904</div></div></header>
+<section>
+<h2>Summary</h2>
+<p class="summary">Cross-domain engineer who translates ambiguous operational problems into deployed data and AI systems. Built production pharmaceutical agent workflows at AbbVie, automated preclinical research pipelines at Regeneron, and led medical-AI studies with radiologists. Experienced in rapid prototyping, stakeholder discovery, data integration, and tool-enabled agents in production.</p>
+</section>
+<section>
+<h2>Experience</h2>
+<div class="entry">
+<div class="entry-head">
+<span>AbbVie</span><span class="right">Mar 2026 - Sep 2026</span>
+</div>
+<div class="entry-subhead">
+<span>AI Agent Engineering Co-op, Infrastructure, Architecture &amp; Innovation</span><span class="right">North Chicago, IL</span>
+</div>
+<ul>
+<li>Built a <span class="key">production agentic incident-management platform</span> that ingests enterprise alerts, assigns governed runbooks, and autonomously investigates, remediates, resolves, or escalates infrastructure issues.</li>
+<li>Implemented core components across <span class="key">6 custom agents and 5 workflow stages</span> supporting 8+ incident families across heterogeneous enterprise infrastructure.</li>
+<li>Designed agent architectures that preserved flexible investigation and decision-making while enforcing <span class="key">strict runbooks, scoped MCP tool access, and operational guardrails</span>.</li>
+<li>Partnered with SMEs to reach <span class="key">50% automated incident closure within 8 weeks</span>, <span class="key">outperforming the incumbent</span> in both closure rate and root-cause understanding rather than symptom-level remediation.</li>
+</ul>
+</div>
+<div class="entry">
+<div class="entry-head">
+<span>Regeneron Pharmaceuticals</span><span class="right">Jun 2025 - Dec 2025</span>
+</div>
+<div class="entry-subhead">
+<span>Data Engineering Co-op, Preclinical Manufacturing &amp; Process Development</span><span class="right">Tarrytown, NY</span>
+</div>
+<ul>
+<li>Translated scientist-defined quantitative assays into automated Python and Postgres pipelines that ingested CSV/Excel drops, executed standardized calculations, and delivered decision-ready outputs.</li>
+<li>Reduced an assay workflow from one week of execution plus a 2–3 week queue to <span class="key">less than one hour end-to-end</span>, improving speed, repeatability, and consistency over manual analysis.</li>
+<li>Built Flask/Jinja2 interfaces that unified experimental data across multiple databases, reducing scientist data-retrieval time from <span class="key">2–3 hours to roughly 10 minutes</span>.</li>
+<li>Worked directly with research scientists to translate assay logic, experimental context, and decision criteria into reliable data products and repeatable workflows.</li>
+</ul>
+</div>
+<div class="entry">
+<div class="entry-head">
+<span>Northwestern University Feinberg School of Medicine</span><span class="right">Mar 2024 - Present</span>
+</div>
+<div class="entry-subhead">
+<span>Undergraduate Researcher, Machine &amp; Hybrid Intelligence Lab</span><span class="right">Chicago, IL</span>
+</div>
+<ul>
+<li>Led end-to-end medical-AI research spanning radiologist recruitment, eye-tracking experiments, study design, data pipelines, model evaluation, statistical analysis, and manuscript development.</li>
+<li>Co-developed GazeVal with <span class="key">16 radiologists</span> to compare expert interaction with real and synthetic chest X-rays; found radiologists identified <span class="key">96.6% of generated images as fake</span> and exhibited task-dependent gaze differences.</li>
+<li>Published <span class="key">three first-author papers</span> including one in <a href="https://openaccess.thecvf.com/content/CVPR2025W/SyntaGen/html/Wong_Eyes_Tell_the_Truth_GazeVal_Highlights_Shortcomings_of_Generative_AI_CVPRW_2025_paper.html" rel="noopener noreferrer" target="_blank">CVPR Workshops 2025</a>.</li>
+</ul>
+</div>
+</section>
+<section>
+<h2>Selected Projects</h2>
+<div class="entry">
+<div class="entry-head"><span><a href="https://dc-wong.github.io/" rel="noopener noreferrer" target="_blank">U.S. Energy Market Intelligence &amp; Risk Monitoring Platform</a></span><span class="right">Foundry, AIP</span></div>
+<ul>
+<li>Built an executive-facing U.S. natural gas intelligence application in Palantir Foundry using real EIA data; developed Pipeline Builder transformations, time-series indicators, forward-looking price projections, Ontology-based markets/events/risk alerts, AIP-assisted interpretation, and governed Workshop Actions for strategic risk management.</li>
+</ul>
+</div>
+</section>
+<section class="education">
+<h2>Education</h2>
+<div class="entry-head">
+<span>Northwestern University, McCormick School of Engineering</span><span class="right">Expected Jun 2027</span>
+</div>
+<div class="education-row"><span class="degree">B.S. Biomedical Engineering; Minors in Computer Science and Economics</span><span class="gpa">GPA: 3.63/4.00</span></div>
+<p>Selected Coursework: Deep Learning for Medical Imaging, Biomedical Applications in Machine Learning, Data Structures &amp; Algorithms, Computer Systems, Biomedical Signals &amp; Circuits, Econometrics</p>
+</section>
+<section class="skills">
+<h2>Technical Skills</h2>
+<p><strong>Engineering:</strong> Python, SQL, TypeScript, JavaScript, C#, Java, C/C++, Postgres, DynamoDB, FastAPI, Flask, React</p>
+<p><strong>Data &amp; Deployment:</strong> ETL/ELT, data pipelines, data integration, data modeling, workflow automation, AWS, Kubernetes, Docker, Mirantis, Ansible, Jenkins, Splunk, Linux, Git</p>
+<p><strong>AI Systems:</strong> AI agents, MCP, tool use, runbook orchestration, guardrails, RAG, Amazon Strands, PyTorch, MONAI, scikit-learn, computer vision, multimodal evaluation</p>
+<p><strong>FDE &amp; Palantir:</strong> stakeholder discovery, requirements translation, rapid prototyping, production deployment, operational workflows, root-cause analysis, Foundry, Pipeline Builder, Ontology, Workshop, AIP</p>
+</section>
+</main>
+</body>
+</html>
