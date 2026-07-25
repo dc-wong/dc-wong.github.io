@@ -14,6 +14,7 @@ module.exports = (env, argv) => {
       path: path.resolve(__dirname, 'docs'),
       filename: isDev ? '[name].js' : '[name].[contenthash].js',
       publicPath: '/',                      // important for React Router
+      clean: true,
     },
     resolve: {
       extensions: ['.ts', '.tsx', '.js', '.jsx'],
@@ -82,7 +83,7 @@ module.exports = (env, argv) => {
         filename: '404.html',
         template: path.resolve(__dirname, 'public', 'index.html'),
       }),
-      // Copies everything else from /public to /dist (favicons, images, robots.txt, etc.)
+      // Copies everything else from /public to /docs (favicons, images, robots.txt, etc.)
       new CopyWebpackPlugin({
         patterns: [
           {
