@@ -1,4 +1,4 @@
-import React, {use, useEffect, useRef, useState} from "react";
+import React, {useEffect, useRef, useState} from "react";
 
 interface CarouselProps {
   images: string[];
@@ -70,10 +70,6 @@ export default function Carousel({
         >
             <div
                 className="carousel-track"
-                style={{
-                    width: "100%",
-                    textAlign: "center"
-                }}
             >
                 {images.map((src, i) => (
                     <img
@@ -82,13 +78,7 @@ export default function Carousel({
                         alt={`Photo ${i + 1}`}
                         className={`carousel-image${i === index ? " active" : ""}`}
                         style={{
-                            display: i === index ? "inline-block" : "none",
-                            maxHeight: maxHeight,
-                            maxWidth: "100%",
-                            borderRadius: "8px",
-                            margin: "0 auto",
-                            padding: "8px",
-                            boxSizing: "border-box"
+                            display: i === index ? "block" : "none"
                         }}
                     />
                 ))}
@@ -106,7 +96,6 @@ export default function Carousel({
                     border: "none",
                     background: "rgba(0,0,0,0.5)",
                     color: "white",
-                    padding: "8px",
                     borderRadius: "50%",
                     cursor: "pointer"
                 }}
@@ -126,7 +115,6 @@ export default function Carousel({
                     border: "none",
                     background: "rgba(0,0,0,0.5)",
                     color: "white",
-                    padding: "8px",
                     borderRadius: "50%",
                     cursor: "pointer"
                 }}

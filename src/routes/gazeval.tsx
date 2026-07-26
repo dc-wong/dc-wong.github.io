@@ -2,7 +2,7 @@ import React from "react";
 
 export default function GazeVal() {
   return (
-    <div>
+    <div className="gazeval-page">
       <nav className="navbar" role="navigation" aria-label="main navigation">
         <div className="navbar-brand">
           <a role="button" className="navbar-burger" aria-label="menu" aria-expanded="false">
@@ -18,7 +18,7 @@ export default function GazeVal() {
           <div className="container is-max-desktop">
             <div className="columns is-centered">
               <div className="column has-text-centered">
-                <h1 className="title is-1 publication-title">Eyes Tell the Truth: GazeVal Highlights Shortcomings of Generative AI in Medical Imaging</h1>
+                <h1 className="title gazeval-title">Eyes Tell the Truth: GazeVal Highlights Shortcomings of Generative AI in Medical Imaging</h1>
                 <div className="is-size-5 publication-authors">
                   <span className="author-block"><a href="#">David Wong*</a><sup>1</sup>,</span>
                   <span className="author-block"><a href="#">Bin Wang*</a><sup>1</sup>,</span>

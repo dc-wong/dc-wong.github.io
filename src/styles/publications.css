@@ -1,51 +1,104 @@
 .publications {
-  margin-top: 1.5rem;
+  margin-top: 54px;
 }
+
 .publications-title {
-  font-size: 1.6rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: 18px;
+  color: #111827;
+  font-size: clamp(1.55rem, 3vw, 2.2rem);
+  line-height: 1.1;
 }
+
 .publications-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  display: grid;
+  gap: 16px;
 }
+
 .publication {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  padding: 18px;
+  border: 1px solid #dfe7f3;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 35px rgba(20, 33, 61, 0.07);
+}
+
+.publication-image {
   display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-  border-bottom: 1px solid #eee;
-  padding-bottom: 0.75rem;
+  min-height: 132px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #f3f7fb;
 }
+
 .publication-image img {
-  width: 180px;
-  height: auto;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  padding: 12px;
 }
+
 .publication-body {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
 }
+
 .publication-title {
+  color: #111827;
   font-weight: 700;
-  margin-bottom: 0.25rem;
+  line-height: 1.28;
+  margin-bottom: 0.38rem;
 }
+
 .publication-authors {
-  color: #333;
-  margin-bottom: 0.25rem;
+  color: #334155;
+  margin-bottom: 0.35rem;
+  line-height: 1.45;
 }
+
 .publication-venue {
-  color: #666;
+  color: #5f6b7a;
   font-size: 0.95rem;
+  font-weight: 700;
 }
+
 .publication-links {
-  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 0.8rem;
 }
+
 .pub-link {
-  margin-right: 0.5rem;
-  color: #0b6efd;
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cddaf0;
+  border-radius: 999px;
+  padding: 7px 12px;
+  background: #ffffff;
+  color: #4e2a84;
+  font-size: 0.9rem;
+  font-weight: 800;
   text-decoration: none;
 }
-.pub-link:hover { text-decoration: underline; }
+
+.pub-link:hover,
+.pub-link:focus-visible {
+  border-color: #b7a6d8;
+  background: #efe9f8;
+  color: #341948;
+  text-decoration: none;
+}
 
 /* Make BibTeX/code blocks wrap instead of causing horizontal overflow */
 .bibtex {
@@ -56,4 +109,21 @@
 
 .bibtex code {
   display: block;
+}
+
+@media (max-width: 700px) {
+  .publication {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .publication-image {
+    min-height: 180px;
+  }
+
+  .publication-image img {
+    max-height: 220px;
+  }
 }

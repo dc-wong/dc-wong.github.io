@@ -18,6 +18,18 @@ export default function Home() {
     { label: "HTML", href: "/assets/docs/David_Wong_Resume.html" },
   ];
 
+  const highlights = [
+    "AI Engineering Co-op at AbbVie",
+    "Medical AI + human-AI interaction researcher",
+    "Biomedical Engineering + Computer Science",
+  ];
+
+  const stats = [
+    { value: "3", label: "First-Author AI research publications" },
+    { value: "June 2027", label: "Graduating soon" },
+    { value: "AI", label: "Agents, Automation, Data Systems" },
+  ];
+
   const selfImages = [
     "/assets/self/img_1.jpg",
     "/assets/self/img_2.jpg",
@@ -100,58 +112,77 @@ export default function Home() {
   ];
 
   return (
-    <div style={{ marginTop: 25 }}>
-      <div style={{ display: "flex", gap: 20 }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontFamily: "Verdana, sans-serif" }}>
-            <b style={{ fontSize: "2.5em", display: "block" }}>David Wong</b>
-            <br />
-            <span style={{ fontSize: "1.5em" }}>Northwestern University</span>
-            <br />
-            <span style={{ fontSize: "1.1em" }}>Email: david.wong@u.northwestern.edu</span>
-            <br />
-            <div style={{ fontSize: "1.1em", marginTop: 10 }}>
-              <a href="https://scholar.google.com/citations?user=PFAy4YkAAAAJ&hl=en" target="_blank" rel="noopener noreferrer">Google Scholar</a> |
-              <a href="https://github.com/dc-wong" target="_blank" rel="noopener noreferrer"> Github</a> |
-              <a href="https://www.linkedin.com/in/david-c-w-nu2027/" target="_blank" rel="noopener noreferrer"> LinkedIn</a> |
-              <span>
-                {" "}Resume{" ("}
-                {resumeLinks.map((link, index) => (
-                  <span key={link.label}>
-                    <a href={link.href} target="_blank" rel="noopener noreferrer">
-                      {link.label}
-                    </a>
-                    {index < resumeLinks.length - 1 ? ", " : ")"}
-                  </span>
-                ))}
-              </span>
-            </div>
+    <main className="site-shell">
+      <section className="hero-panel" aria-labelledby="intro-title">
+        <div className="hero-copy">
+          <p className="eyebrow">AI engineer / researcher / builder</p>
+          <h1 id="intro-title">David Wong</h1>
+          <p className="hero-subtitle">
+            Soon-to-graduate AI engineer at Northwestern building production AI agents,
+            medical AI evaluation systems, and decision tools for real-world teams.
+          </p>
+
+          <div className="highlight-list" aria-label="Professional highlights">
+            {highlights.map((highlight) => (
+              <span key={highlight}>{highlight}</span>
+            ))}
+          </div>
+
+          <div className="hero-actions" aria-label="Profile links">
+            <a href="mailto:david.wong@u.northwestern.edu" className="button primary">Email me</a>
+            <a href="https://scholar.google.com/citations?user=PFAy4YkAAAAJ&hl=en" target="_blank" rel="noopener noreferrer" className="button secondary">Scholar</a>
+            <a href="https://github.com/dc-wong" target="_blank" rel="noopener noreferrer" className="button secondary">GitHub</a>
+            <a href="https://www.linkedin.com/in/david-c-w-nu2027/" target="_blank" rel="noopener noreferrer" className="button secondary">LinkedIn</a>
+          </div>
+
+          <div className="resume-links">
+            Resume:
+            {resumeLinks.map((link, index) => (
+              <React.Fragment key={link.label}>
+                {" "}
+                <a href={link.href} target="_blank" rel="noopener noreferrer">
+                  {link.label}
+                </a>
+                {index < resumeLinks.length - 1 ? " /" : ""}
+              </React.Fragment>
+            ))}
           </div>
         </div>
 
-        <div style={{ width: "35%", textAlign: "center" }}>
-          <Carousel images={selfImages} />
-        </div>
-      </div>
+        <aside className="hero-media" aria-label="David Wong photos">
+          <Carousel images={selfImages} maxHeight={460} />
+        </aside>
+      </section>
 
-      <h2>About Me</h2>
-      <p>
-        I am a fourth-year undergraduate at 
-        <a href="https://www.northwestern.edu/" target="_blank"> Northwestern University </a> 
-        studying Biomedical Engineering and Computer Science. I currently work at 
-        <a href="https://www.abbvie.com/" target="_blank"> AbbVie </a> 
-        as an AI Engineering Co-op, where I help build production AI agent systems for enterprise incident management, observability, and automated remediation.
-        I also conduct research as a Research Intern in the 
-        <a href="https://bagcilab.com/" target="_blank"> Machine and Hybrid Intelligence Lab </a> 
-        under 
-        <a href="https://scholar.google.com/citations?user=9LUdPM4AAAAJ&hl=en" target="_blank"> Professor Ulas Bagci </a>, 
-        focusing on medical AI, computer vision, and human-AI interaction.
-      </p>
+      <section className="stats-grid" aria-label="Portfolio highlights">
+        {stats.map((stat) => (
+          <div className="stat-card" key={stat.label}>
+            <strong>{stat.value}</strong>
+            <span>{stat.label}</span>
+          </div>
+        ))}
+      </section>
 
+      <section className="content-section about-section">
+        <h2>About</h2>
+        <p>
+          I am a fourth-year undergraduate at
+          <a href="https://www.northwestern.edu/" target="_blank" rel="noopener noreferrer"> Northwestern University </a>
+          studying Biomedical Engineering and Computer Science. I currently work at
+          <a href="https://www.abbvie.com/" target="_blank" rel="noopener noreferrer"> AbbVie </a>
+          as an AI Engineering Co-op, where I help build production AI agent systems for enterprise incident management, observability, and automated remediation.
+        </p>
+        <p>
+          I also conduct research as a Research Intern in the
+          <a href="https://bagcilab.com/" target="_blank" rel="noopener noreferrer"> Machine and Hybrid Intelligence Lab </a>
+          under
+          <a href="https://scholar.google.com/citations?user=9LUdPM4AAAAJ&hl=en" target="_blank" rel="noopener noreferrer"> Professor Ulas Bagci</a>,
+          focusing on medical AI, computer vision, and human-AI interaction.
+        </p>
+      </section>
 
       <Publications title="Publications" items={publications} />
       <Publications title="Projects" items={projects} />
-
-    </div>
+    </main>
   )
 }
