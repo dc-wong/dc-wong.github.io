@@ -32,7 +32,7 @@ export default function Home() {
 
   const selfImages = [
     "/assets/self/img_1.jpg",
-    "/assets/self/img_2.jpg",
+    // "/assets/self/img_2.jpg",
     "/assets/self/img_3.jpeg",
     "/assets/self/img_4.jpg",
     "/assets/self/img_5.jpg",
