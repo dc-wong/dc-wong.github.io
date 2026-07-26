@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router-dom";
 import "../styles/publications.css";
 
 export type Publication = {
@@ -44,15 +43,9 @@ export default function Publications({ title, items }: Props) {
               {p.links && (
                 <div className="publication-links">
                   {p.links.map((l, j) => (
-                    l.href.startsWith("/") ? (
-                      <Link key={j} to={l.href} className="pub-link">
-                        {l.label}
-                      </Link>
-                    ) : (
-                      <a key={j} href={l.href} target="_blank" rel="noopener noreferrer" className="pub-link">
-                        {l.label}
-                      </a>
-                    )
+                    <a key={j} href={l.href} target="_blank" rel="noopener noreferrer" className="pub-link">
+                      {l.label}
+                    </a>
                   ))}
                 </div>
               )}
