@@ -47,6 +47,7 @@ export default function Home() {
       year: 2026,
       links: [
         { label: "Paper", href: "https://dl.acm.org/doi/full/10.1145/3797246.3806796" },
+        { label: "Dataset", href: "https://huggingface.co/datasets/davidcwong/GazeVaLM" },
       ],
       image: "/assets/projects/etra2.jpg",
     },
@@ -131,6 +132,7 @@ export default function Home() {
           <div className="hero-actions" aria-label="Profile links">
             <a href="mailto:david.wong@u.northwestern.edu" className="button primary">Email me</a>
             <a href="https://scholar.google.com/citations?user=PFAy4YkAAAAJ&hl=en" target="_blank" rel="noopener noreferrer" className="button secondary">Scholar</a>
+            <a href="https://huggingface.co/davidcwong" target="_blank" rel="noopener noreferrer" className="button secondary">Hugging Face</a>
             <a href="https://github.com/dc-wong" target="_blank" rel="noopener noreferrer" className="button secondary">GitHub</a>
             <a href="https://www.linkedin.com/in/david-c-w-nu2027/" target="_blank" rel="noopener noreferrer" className="button secondary">LinkedIn</a>
           </div>
