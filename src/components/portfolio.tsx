@@ -15,16 +15,15 @@ function SignalStar({id,lit,onLight}:{id:number;lit:boolean;onLight:(id:number)=
 
 export function Portfolio() {
   const [lit,setLit]=useState<ReadonlySet<number>>(()=>new Set());
-  const [revealed,setRevealed]=useState(false);
+  const revealed=lit.size===5;
   useEffect(()=>{
-    if(lit.size!==5)return;
-    setRevealed(true);
-    const timer=window.setTimeout(()=>setRevealed(false),7800);
+    if(!revealed)return;
+    const timer=window.setTimeout(()=>setLit(new Set()),7800);
     return ()=>window.clearTimeout(timer);
-  },[lit.size]);
+  },[revealed]);
   const light=(id:number)=>setLit(previous=>previous.has(id)?previous:new Set(previous).add(id));
   const star=(id:number)=><SignalStar key={id} id={id} lit={lit.has(id)} onLight={light}/>;
-  return <main className="folio" id="main">
+  return <><main className="folio" id="main">
     <section className="identity" id="opening" aria-labelledby="identity-title">
       <div className="identity-text">
         <p className="folio-label"><i/> Agentic Engineer</p>
@@ -51,11 +50,12 @@ export function Portfolio() {
       </div>
       {[4,5].map(star)}
     </section>
-    <div className="secret-announcement" role="status">{revealed&&<div className="secret-transmission">
+  </main>
+    <div className="secret-announcement" data-revealed={revealed} role="status">{revealed&&<div className="secret-transmission">
       <em>Wow, you found the secret code…</em>
       <span>You have spent waaaay too much time clicking around on this site.</span>
     </div>}</div>
-  </main>;
+  </>;
 }
 
 export function Colophon() {
