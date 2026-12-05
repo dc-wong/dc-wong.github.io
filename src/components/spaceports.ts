@@ -84,7 +84,7 @@ export class BronzeHunter{
     c.beginPath();c.arc(-.9,-.65,1.8,.2,5.8);c.stroke();c.restore();
     const age=time-this.caughtAt;
     if(age<3.8){
-      c.save();c.globalAlpha=Math.min(1,(3.8-age)/.8);c.font='13px Plex, sans-serif';
+      c.save();c.globalAlpha=Math.min(1,(3.8-age)/.8);c.font='13px "Chakra Petch", sans-serif';
       const line='i caught you!',x=Math.max(5,Math.min(w-c.measureText(line).width-5,p.x+10)),y=Math.max(18,p.y-9);
       c.strokeStyle='#211d24';c.lineWidth=3;c.strokeText(line,x,y);c.fillStyle='#efd2b3';c.fillText(line,x,y);c.restore();
     }

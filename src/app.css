@@ -1,6 +1,7 @@
 @font-face{font-family:Cormorant;src:url('/assets/fonts/cormorant-garamond-latin.woff2') format('woff2');font-weight:400 600;font-display:swap}
-@font-face{font-family:Plex;src:url('/assets/fonts/ibm-plex-sans-latin.woff2') format('woff2');font-weight:400 600;font-display:swap}
-:root{--serif:Cormorant,Georgia,serif;--sans:Plex,Arial,sans-serif;color-scheme:light}
+@font-face{font-family:'Chakra Petch';src:url('/assets/fonts/chakra-petch-regular-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Chakra Petch';src:url('/assets/fonts/chakra-petch-medium-latin.woff2') format('woff2');font-weight:500;font-display:swap}
+:root{--serif:Cormorant,Georgia,serif;--sans:'Chakra Petch',Arial,sans-serif;--nav-type:500 15px/1.4 var(--sans);--mobile-copy:400 17px/26px var(--sans);color-scheme:light}
 *{box-sizing:border-box}
 html{scrollbar-gutter:stable;scroll-behavior:smooth}
 body{margin:0;color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
@@ -13,3 +14,4 @@ button:disabled{cursor:default}
 ::selection{background:#e9cf98;color:#191c18}
 .skip-link{position:fixed;top:-8em;left:1em;z-index:20;background:#fff;color:#222;padding:.7em}
 .skip-link:focus{top:1em}
+@media(max-width:720px){body{font:var(--mobile-copy)}}

@@ -35,7 +35,7 @@
 .detail-modal-toolbar h2{margin-right:auto;font:500 12px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--secondary)}
 .detail-modal-toolbar button,.record-cite button{
   display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:4px 12px;
-  border:1px solid #655866;border-radius:3px;background:transparent;color:var(--text);font:500 14px var(--sans);
+  border:1px solid #655866;border-radius:3px;background:transparent;color:var(--text);font:var(--nav-type);
 }
 .detail-modal-toolbar button{border-color:transparent}
 .detail-modal-toolbar button span+span{font:300 22px/1 var(--sans);color:var(--accent)}
@@ -76,13 +76,13 @@
 .record p+p,.record h3+p,.record em+p{margin-top:10px}
 .record em{display:block;color:#e3c5e3;margin-top:6px}
 .record details{margin-top:12px}
-.record summary{cursor:pointer;font-size:14px;font-weight:500;color:var(--accent)}
+.record summary{cursor:pointer;font:var(--nav-type);color:var(--accent)}
 .record details p,.record ul,.record ol{margin-block:9px}
 .record details li+li{margin-top:6px}
 .record a:hover,.record summary:hover{text-decoration:underline;text-underline-offset:3px}
 .record-links{display:flex;gap:8px 20px;flex-wrap:wrap;margin-block:16px}
 .record-links a,.record h3 a{color:var(--accent)}
-.record-links a{padding:5px 0;border-bottom:1px solid #947463;font:500 14px var(--sans)}
+.record-links a{letter-spacing:.035em;padding:5px 0;border-bottom:1px solid #947463;font:var(--nav-type)}
 .record pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 monospace}
 .figure-section{display:block}
 .record-figure{margin:22px 0 32px}
@@ -104,4 +104,7 @@
 @media(prefers-reduced-motion:no-preference){
   .detail-modal[open]{animation:record-arrives 200ms ease-out}
   @keyframes record-arrives{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+}
+@media(max-width:720px){
+  .record-body,.record-head>p:last-child,.record-figure figcaption,.prototype-figure figcaption{font:var(--mobile-copy)}
 }

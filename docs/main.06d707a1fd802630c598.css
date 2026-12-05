@@ -1,6 +1,7 @@
 @font-face{font-family:Cormorant;src:url('/assets/fonts/cormorant-garamond-latin.woff2') format('woff2');font-weight:400 600;font-display:swap}
-@font-face{font-family:Plex;src:url('/assets/fonts/ibm-plex-sans-latin.woff2') format('woff2');font-weight:400 600;font-display:swap}
-:root{--serif:Cormorant,Georgia,serif;--sans:Plex,Arial,sans-serif;color-scheme:light}
+@font-face{font-family:'Chakra Petch';src:url('/assets/fonts/chakra-petch-regular-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Chakra Petch';src:url('/assets/fonts/chakra-petch-medium-latin.woff2') format('woff2');font-weight:500;font-display:swap}
+:root{--serif:Cormorant,Georgia,serif;--sans:'Chakra Petch',Arial,sans-serif;--nav-type:500 15px/1.4 var(--sans);--mobile-copy:400 17px/26px var(--sans);color-scheme:light}
 *{box-sizing:border-box}
 html{scrollbar-gutter:stable;scroll-behavior:smooth}
 body{margin:0;color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
@@ -14,6 +15,7 @@ button:disabled{cursor:default}
 ::selection{background:#e9cf98;color:#191c18}
 .skip-link{position:fixed;top:-8em;left:1em;z-index:20;background:#fff;color:#222;padding:.7em}
 .skip-link:focus{top:1em}
+@media(max-width:720px){body{font:var(--mobile-copy)}}
 
 .detail-modal{
   --surface:#201e26;
@@ -52,7 +54,7 @@ button:disabled{cursor:default}
 .detail-modal-toolbar h2{margin-right:auto;font:500 12px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--secondary)}
 .detail-modal-toolbar button,.record-cite button{
   display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:4px 12px;
-  border:1px solid #655866;border-radius:3px;background:transparent;color:var(--text);font:500 14px var(--sans);
+  border:1px solid #655866;border-radius:3px;background:transparent;color:var(--text);font:var(--nav-type);
 }
 .detail-modal-toolbar button{border-color:transparent}
 .detail-modal-toolbar button span+span{font:300 22px/1 var(--sans);color:var(--accent)}
@@ -94,13 +96,13 @@ button:disabled{cursor:default}
 .record p+p,.record h3+p,.record em+p{margin-top:10px}
 .record em{display:block;color:#e3c5e3;margin-top:6px}
 .record details{margin-top:12px}
-.record summary{cursor:pointer;font-size:14px;font-weight:500;color:var(--accent)}
+.record summary{cursor:pointer;font:var(--nav-type);color:var(--accent)}
 .record details p,.record ul,.record ol{margin-block:9px}
 .record details li+li{margin-top:6px}
 .record a:hover,.record summary:hover{text-decoration:underline;text-underline-offset:3px}
 .record-links{display:flex;gap:8px 20px;flex-wrap:wrap;margin-block:16px}
 .record-links a,.record h3 a{color:var(--accent)}
-.record-links a{padding:5px 0;border-bottom:1px solid #947463;font:500 14px var(--sans)}
+.record-links a{letter-spacing:.035em;padding:5px 0;border-bottom:1px solid #947463;font:var(--nav-type)}
 .record pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 monospace}
 .figure-section{display:block}
 .record-figure{margin:22px 0 32px}
@@ -123,6 +125,9 @@ button:disabled{cursor:default}
   .detail-modal[open]{animation:record-arrives 200ms ease-out}
   @keyframes record-arrives{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 }
+@media(max-width:720px){
+  .record-body,.record-head>p:last-child,.record-figure figcaption,.prototype-figure figcaption{font:var(--mobile-copy)}
+}
 
 :root{
   --night:#191d1f;--cream:#f5eddd;--ink:#282520;--copper:#edb98a;--line:#c2b6a5;
@@ -138,7 +143,7 @@ html,body{background:var(--night)}
 .key-hint{position:absolute;bottom:16px;left:var(--folio-pad);color:#ffe6c5;background:#242627;padding:6px 10px;font:12px var(--sans)}
 .folio-header{display:flex;align-items:center;gap:32px;height:76px;padding:0 var(--folio-pad)}
 .folio-header nav,.folio-footer nav{display:flex;gap:24px}
-.folio-header nav a,.folio-resume,.folio-footer nav,.outlook-prose a{font:500 14px/1.45 var(--sans)}
+.folio-header nav a,.folio-resume,.folio-footer nav,.outlook-prose a{font:var(--nav-type);letter-spacing:.035em}
 .folio-monogram{margin-right:auto;font:italic 600 38px/.95 var(--serif);letter-spacing:-.12em}
 .folio-monogram span,.identity h1 span,.footer-hello em{color:var(--copper)}
 .folio-resume{border-left:1px solid #e8d2af40;padding-left:22px}
@@ -146,6 +151,7 @@ html,body{background:var(--night)}
 .home-surface a:focus-visible{outline-color:var(--copper)}
 .identity{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:calc(100svh - 76px);padding:clamp(30px,6vh,75px) var(--folio-pad) 30px}
 .folio-label,.folio-index small{font:500 11px/1.5 var(--sans);text-transform:uppercase;letter-spacing:.15em;color:#e4c396}
+.identity .folio-label{letter-spacing:.21em}
 .folio-label i{display:inline-block;width:5px;height:5px;vertical-align:middle;border-radius:50%;margin-right:6px;background:var(--copper)}
 .identity h1,.outlook h2,.folio-index strong,.footer-hello{font-family:var(--serif);font-weight:500;letter-spacing:-.06em}
 .identity h1{width:-moz-fit-content;width:fit-content;font-size:clamp(68px,9.8vw,154px);line-height:1.02;margin:6px 0 13px}
@@ -154,7 +160,7 @@ html,body{background:var(--night)}
 .outlook{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.93fr);align-items:start;gap:12vw;padding:clamp(90px,17vh,180px) var(--folio-pad);min-height:75svh}
 .outlook h2{font-size:clamp(52px,6.3vw,98px);line-height:.96;margin:0 0 24px}
 .outlook-intro{max-width:34ch;font:400 clamp(16px,1.25vw,20px)/1.55 var(--sans);color:#eee7db}
-.about-link,.folio-index a>span{display:inline-block;color:#f6c69d;font:500 14px/1.45 var(--sans)}
+.about-link,.folio-index a>span{display:inline-block;color:#f6c69d;font:var(--nav-type);letter-spacing:.035em}
 .about-link{padding:14px 0}.about-link span,.folio-index b{margin-left:8px}
 .folio-index a{display:block;padding:24px 0 26px;border-top:1px solid #d8c5a46e}
 .folio-index a:first-child{padding-top:18px}
@@ -166,18 +172,20 @@ html,body{background:var(--night)}
 .footer-hello{font-size:clamp(56px,8vw,128px);line-height:1}
 @media(max-width:720px){
   .folio-header{height:56px;gap:13px}.folio-header nav,.folio-footer nav{gap:14px}
-  .folio-header nav a,.folio-resume{font-size:13px}.folio-resume{padding-left:12px}
+  .folio-resume{padding-left:12px}
   .identity{min-height:calc(100svh - 56px);padding-top:28px;padding-bottom:16px}
-  .identity h1{font-size:clamp(65px,14.8vw,96px)}.identity-intro{max-width:31ch;font-size:15px}
+  .identity h1{font-size:clamp(65px,14.8vw,96px)}.identity-intro{max-width:31ch;text-wrap:balance}
+  .identity-intro,.outlook-intro,.folio-index p{font:var(--mobile-copy)}
   .outlook{grid-template-columns:1fr;gap:28px;padding-block:15vh;min-height:95svh}
   .outlook{padding-block:12vh 6vh;gap:32px}
   .folio-footer{min-height:41svh}.folio-footer nav{flex-wrap:wrap}
 }
+@media(max-width:370px){.identity h1{font-size:clamp(52px,17.5vw,65px)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .near-filaments{display:block;position:fixed;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}
 .identity{position:relative}
 .current-stops{position:absolute;inset:0;pointer-events:none}
-.current-stops a{position:absolute;display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 8px;color:#f5e9d4;font:500 clamp(15px,1.25vw,21px)/1 var(--sans)}
+.current-stops a{position:absolute;display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 8px;color:#f5e9d4;font:var(--nav-type);letter-spacing:.035em}
 .current-stops a:nth-child(1){left:13%;top:81%}
 .current-stops a:nth-child(2){left:48%;top:71%}
 .current-stops a:nth-child(3){right:8%;top:39%}
@@ -222,6 +230,7 @@ html,body{background:var(--night)}
 @keyframes signal-reveal{0%,100%{opacity:0}12%,84%{opacity:1}}
 .star-portrait{display:block;width:min(76vw,55svh,510px);height:auto;max-width:100%;margin:0 auto 14px;-webkit-mask-image:radial-gradient(ellipse 66% 70% at center,#000 66%,transparent 93%);mask-image:radial-gradient(ellipse 66% 70% at center,#000 66%,transparent 93%)}
 @media(prefers-reduced-motion:reduce){.secret-transmission{animation:none}.secret-announcement[data-revealed]{background:transparent;transition:none}.signal-star i{transition:none}}
+@media(max-width:720px){.secret-transmission span{font:var(--mobile-copy)}}
 
 
-/*# sourceMappingURL=main.4f5e12f5f3191417c1d5.css.map*/
+/*# sourceMappingURL=main.06d707a1fd802630c598.css.map*/
