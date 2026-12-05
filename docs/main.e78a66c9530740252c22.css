@@ -132,7 +132,7 @@ html,body{background:var(--night)}
 .home-surface{position:relative;isolation:isolate;color:var(--cream);pointer-events:none}
 .home-surface :is(a,button,summary,h1,h2,h3,p,li){pointer-events:auto}
 .world-ground{position:fixed;inset:0;z-index:-1;background:#191d1f;pointer-events:none}
-.current-canvas{display:block;width:100%;height:100%;pointer-events:auto;touch-action:pan-y;cursor:crosshair}
+.current-canvas{display:block;width:100%;height:100%;pointer-events:auto;touch-action:pan-y pinch-zoom;cursor:crosshair}
 .current-canvas.drawing{cursor:crosshair}
 .current-canvas:focus-visible{outline-offset:-4px;outline-color:var(--copper)}
 .key-hint{position:absolute;bottom:16px;left:var(--folio-pad);color:#ffe6c5;background:#242627;padding:6px 10px;font:12px var(--sans)}
@@ -190,6 +190,13 @@ html,body{background:var(--night)}
   .current-stops a:nth-child(2){left:35%;top:69%}
   .current-stops a:nth-child(3){right:4%;top:49%}
 }
+@media(pointer:coarse){
+  /* Safari's retracting toolbar changes the visible crop during a swipe.
+     Give the scene one stable surface for the length of the gesture. */
+  .world-ground{z-index:0;bottom:auto;height:100vh;height:100lvh;transform:translateZ(0)}
+  .folio-header,.folio,.folio-footer{position:relative;z-index:1}
+  .near-filaments{display:none}
+}
 
 
-/*# sourceMappingURL=main.e9b415dc972765a919ab.css.map*/
+/*# sourceMappingURL=main.e78a66c9530740252c22.css.map*/

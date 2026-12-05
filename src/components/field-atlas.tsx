@@ -35,11 +35,13 @@ export function WorldGround(){
   const [drawing,setDrawing]=useState(false);
   const [hint,setHint]=useState('');
   useEffect(()=>{
-    const el=ref.current!,ctx=el.getContext('2d'),near=front.current!,surface=near.getContext('2d');
+    const el=ref.current!,ctx=el.getContext('2d',{alpha:false}),near=front.current!;
+    const surface=near.getContext('2d');
     if(!ctx||covered)return;
     const root=el.closest('.home-surface')!;
     const scroller=window;
     const media=matchMedia('(prefers-reduced-motion: reduce)');
+    const touch=matchMedia('(pointer: coarse)');
     let boxes:DOMRect[]=[];
     let frame:Frame,job=0,last=0,dirty=true,frozen=false,pointer:number|null=null,draft:Point[]=[];
     let start:Point|null=null,visible=true,disposed=false;
@@ -88,12 +90,18 @@ export function WorldGround(){
       if(dirty){
         frame=frameFor(el,media.matches);dirty=false;
         const base=el.getBoundingClientRect();
-        boxes=Array.from(root.querySelectorAll('.identity h1 em,.outlook h2 em,.folio-index h3,.footer-hello em')).flatMap(node=>{
+        boxes=touch.matches?[]:Array.from(root.querySelectorAll('.identity h1 em,.outlook h2 em,.folio-index h3,.footer-hello em')).flatMap(node=>{
           const r=node.getBoundingClientRect();return r.top<base.bottom&&r.bottom>base.top?[new DOMRect(r.left-base.left,r.top-base.top,r.width,r.height)]:[];
         });
       }
       if(!frame||!frame.w||!frame.h)return;
       if(!last||now-last>=32||media.matches||frozen){
+        // Changing a canvas dimension discards its bitmap. Resize only before
+        // painting so a layout notification cannot present an empty frame.
+        const ratio=Math.min(devicePixelRatio||1,touch.matches?1.25:1.6);
+        const width=Math.round(frame.w*ratio),height=Math.round(frame.h*ratio);
+        if(el.width!==width)el.width=width;
+        if(el.height!==height)el.height=height;
         const dt=last?Math.min(.09,(now-last)/1000):0;
         const cameraBlend=1-Math.exp(-dt*12);
         if(!media.matches&&!frozen&&dt)current.step(dt);
@@ -102,15 +110,18 @@ export function WorldGround(){
         if(cameraDistance===undefined||media.matches||frozen)cameraDistance=target;
         else cameraDistance+=(target-cameraDistance)*cameraBlend;
         current.paint(ctx,{...frame,distance:cameraDistance},false,draft);
-        if(surface){surface.setTransform(near.width/frame.w,0,0,near.height/frame.h,0,0);current.foreground(surface,boxes,frame.w,frame.h,false);}
+        if(surface&&!touch.matches){
+          if(near.width!==width)near.width=width;
+          if(near.height!==height)near.height=height;
+          surface.setTransform(width/frame.w,0,0,height/frame.h,0,0);
+          current.foreground(surface,boxes,frame.w,frame.h,false);
+        }
       }
       if(!media.matches&&!frozen)job=requestAnimationFrame(draw);
     };
     const schedule=()=>{if(!job&&!document.hidden&&visible)job=requestAnimationFrame(draw);};
     const measure=()=>{dirty=true;schedule();};
-    const resize=new ResizeObserver(()=>{
-      const d=Math.min(devicePixelRatio||1,1.6);el.width=Math.round(el.clientWidth*d);el.height=Math.round(el.clientHeight*d);near.width=el.width;near.height=el.height;measure();
-    });resize.observe(el);resize.observe(root);
+    const resize=new ResizeObserver(measure);resize.observe(el);resize.observe(root);
     const intersect=new IntersectionObserver(([v])=>{visible=v.isIntersecting;last=0;if(visible)schedule();else{cancelAnimationFrame(job);job=0;}});intersect.observe(el);
     const change=()=>{dirty=true;cancelAnimationFrame(job);job=0;last=0;schedule();};
     const pos=(e:PointerEvent)=>{const r=el.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};};
@@ -127,7 +138,8 @@ export function WorldGround(){
       schedule();
     };
     const down=(e:PointerEvent)=>{
-      if(e.button!==0||!e.isPrimary||pointer!==null||!(e.target instanceof Element))return;
+      if(!e.isPrimary){if(e.pointerType==='touch')clearInput();return;}
+      if(e.button!==0||pointer!==null||!(e.target instanceof Element))return;
       if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.clientX>=document.documentElement.clientWidth)return;
       if(e.target.closest('button,input,textarea,select,summary,dialog,[contenteditable="true"]'))return;
       clearTimeout(finishTimer);clearTimeout(arrivalTimer);mark();
@@ -146,6 +158,11 @@ export function WorldGround(){
       const p=pos(e);
       if(e.pointerType!=='touch')current.hand=p;
       if((pointer===e.pointerId&&start)||(armed&&e.pointerType==='mouse')){
+        if(e.pointerType==='touch'&&start&&draft.length===1){
+          const dx=Math.abs(p.x-start.x)*el.clientWidth,dy=Math.abs(p.y-start.y)*el.clientHeight;
+          if(Math.max(dx,dy)<9)return;
+          if(dy>=dx){clearInput();return;}
+        }
         const prev=draft[draft.length-1]||armed||start!;
         if(Math.hypot((p.x-prev.x)*el.clientWidth,(p.y-prev.y)*el.clientHeight)>=2){
           if(!draft.length)draft.push(prev);
@@ -164,7 +181,9 @@ export function WorldGround(){
       if(pointer!==e.pointerId)return;
       if(e.type!=='pointerup'||!start){mark();clearInput();return;}
       const tip=pos(e),length=Math.hypot((tip.x-start.x)*el.clientWidth,(tip.y-start.y)*el.clientHeight);
-      const dragged=continuing||draft.length>1||length>=3;
+      if(e.pointerType==='touch'&&draft.length===1&&length>=9&&
+        Math.abs(tip.y-start.y)*el.clientHeight>=Math.abs(tip.x-start.x)*el.clientWidth){clearInput();return;}
+      const dragged=continuing||draft.length>1||length>=(e.pointerType==='touch'?9:3);
       const selection=window.getSelection();
       if(!(dragged&&fromCopy&&selection&&!selection.isCollapsed)){
         send(dragged?[...draft,tip]:[tip],dragged);

@@ -5,13 +5,13 @@ import {distantLight,makeReach,selvage,type Point,type Vector,type Reach} from '
 export type {Point} from './reach';
 export type Stop={name:string;point:Point;href:string};
 export type Frame={w:number;h:number;distance:number;stops:Stop[]};
-const lanes=68,steps=218;
+const fullMesh={lanes:68,steps:218},smallMesh={lanes:38,steps:112};
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 const fract=(x:number)=>x-Math.floor(x);
 const noise=(i:number)=>fract(Math.sin(i*78.2+2.5)*32781.34);
-const silk=Array.from({length:lanes},(_,k)=>{
-  const n=k/(lanes-1),edge=Math.sin(Math.PI*n);
+const silk=Array.from({length:fullMesh.lanes},(_,k)=>{
+  const n=k/(fullMesh.lanes-1),edge=Math.sin(Math.PI*n);
   return 'hsla('+(26+15*n)+', '+(35+31*edge)+'%, '+(60+23*edge)+'%, '+(.045+.32*edge)+')';
 });
 type Pulse={at:number;p:Point;strength:number;s:number};
@@ -51,9 +51,10 @@ export class Current{
   private seed=Math.floor(Math.random()*1_000_000);
   private shoals=new Shoals(this.seed);
   private sky=new GalacticSky(this.seed);
-  private xs=new Float32Array(lanes*steps);
-  private ys=new Float32Array(lanes*steps);
-  private depths=new Float32Array(steps);
+  private mesh=fullMesh;
+  private xs=new Float32Array(fullMesh.lanes*fullMesh.steps);
+  private ys=new Float32Array(fullMesh.lanes*fullMesh.steps);
+  private depths=new Float32Array(fullMesh.steps);
   private visited=new Set<string>();
   step(dt:number){
     this.time+=dt;
@@ -71,8 +72,9 @@ export class Current{
   private closest(p:Point){
     let best=0,min=Infinity;
     const frame=this.frame!;
+    const {steps,lanes}=this.mesh;
     for(let j=0;j<steps;j++){
-      const i=34*steps+j,d=Math.hypot(this.xs[i]-p.x*frame.w,this.ys[i]-p.y*frame.h);
+      const i=Math.floor(lanes/2)*steps+j,d=Math.hypot(this.xs[i]-p.x*frame.w,this.ys[i]-p.y*frame.h);
       if(d<min){best=j;min=d;}
     }
     return mix(this.view!.lo,this.view!.hi,best/(steps-1));
@@ -111,6 +113,8 @@ export class Current{
   }
   paint(c:CanvasRenderingContext2D,frame:Frame,light:boolean,draft:Point[]){
     const {w,h}=frame;
+    this.mesh=Math.min(w,h)<=600?smallMesh:fullMesh;
+    const {steps,lanes}=this.mesh;
     const camera=makeReach(w,h,frame.distance,this.look,this.time);
     const reach:Reach={...camera,section:(s)=>this.shoals.bend(camera.section(s))};
     this.view=reach;this.frame=frame;
@@ -137,7 +141,7 @@ export class Current{
           const v=selvage(k/(lanes-1)*2-1,s,this.time);
           const p=reach.thread(slice,v,Math.tanh(strain));
           const i=k*steps+j;this.xs[i]=p.x;this.ys[i]=p.y;
-          if(k===34)this.depths[j]=p.z;
+          if(k===Math.floor(lanes/2))this.depths[j]=p.z;
         }
       }
       // Broad, continuous bands of glazing. Highlights run with the grain.
@@ -156,7 +160,7 @@ export class Current{
       for(let k=0;k<lanes;k++){
         const off=k*steps;c.beginPath();c.moveTo(this.xs[off],this.ys[off]);
         for(let j=1;j<steps;j++)c.lineTo(this.xs[off+j],this.ys[off+j]);
-        c.strokeStyle=light?'#956c4d62':silk[k];c.lineWidth=k%11===0?1.15:.72;c.stroke();
+        c.strokeStyle=light?'#956c4d62':silk[Math.round(k*(silk.length-1)/(lanes-1))];c.lineWidth=k%11===0?1.15:.72;c.stroke();
       }
       // A travelling reflection cuts across the grain. Each fiber catches a
       // different length of light as the cloth turns away from the viewer.
@@ -238,6 +242,7 @@ export class Current{
     }
   }
   foreground(c:CanvasRenderingContext2D,boxes:DOMRect[],w:number,h:number,light:boolean){
+    const {lanes,steps}=this.mesh;
     c.clearRect(0,0,w,h);if(!boxes.length)return;
     c.save();c.beginPath();for(const r of boxes)c.rect(r.x,r.y,r.width,r.height);c.clip();
     c.strokeStyle=light?'#b0865a66':'#edc99899';c.lineWidth=.7;
