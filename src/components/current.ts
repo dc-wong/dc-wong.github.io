@@ -82,14 +82,24 @@ export class Current{
     }
     return mix(this.view!.lo,this.view!.hi,best/(steps-1));
   }
-  touchesSilk(p:Point){
+  private crossing:Point[][]=[];
+  touchesSilk(p:Point,padding=18){
     if(!this.frame||!this.view)return false;
     const {steps,lanes}=this.mesh,x=p.x*this.frame.w,y=p.y*this.frame.h;
-    for(let j=0;j<steps;j++){
-      const far=(lanes-1)*steps+j;
-      const dx=this.xs[far]-this.xs[j],dy=this.ys[far]-this.ys[j];
-      const u=clamp(((x-this.xs[j])*dx+(y-this.ys[j])*dy)/(dx*dx+dy*dy||1));
-      if(Math.hypot(x-this.xs[j]-u*dx,y-this.ys[j]-u*dy)<12)return true;
+    const near=(ax:number,ay:number,bx:number,by:number)=>{
+      if(x<Math.min(ax,bx)-padding||x>Math.max(ax,bx)+padding||y<Math.min(ay,by)-padding||y>Math.max(ay,by)+padding)return false;
+      const dx=bx-ax,dy=by-ay,u=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1));
+      return (x-ax-u*dx)**2+(y-ay-u*dy)**2<=padding**2;
+    };
+    // Test continuous longitudinal threads, including both selvages and
+    // the fork. The projected spacing between cross-sections is uneven.
+    for(let lane=0;lane<lanes;lane+=4){
+      const base=lane*steps;
+      for(let i=base+1;i<base+steps;i++)if(near(this.xs[i-1],this.ys[i-1],this.xs[i],this.ys[i]))return true;
+    }
+    for(let i=(lanes-1)*steps+1;i<lanes*steps;i++)if(near(this.xs[i-1],this.ys[i-1],this.xs[i],this.ys[i]))return true;
+    for(const path of this.crossing)for(let i=1;i<path.length;i++){
+      if(near(path[i-1].x,path[i-1].y,path[i].x,path[i].y))return true;
     }
     return false;
   }
@@ -141,7 +151,8 @@ export class Current{
     this.sky.paint(c,reach,w,h);
     this.shoals.water(c,reach,w,light);
     distantLight(c,reach,w,h,light,this.time);
-    drawCrossing(c,reach,this.time,w,h);
+    this.crossing=[];
+    drawCrossing(c,reach,this.time,w,h,this.crossing);
     const ink=light?'#947358':'#e3bb91';
     const drawSilk=()=>{
       for(let j=0;j<steps;j++){

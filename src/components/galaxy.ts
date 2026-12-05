@@ -1,4 +1,4 @@
-import type {Reach} from './reach';
+import type {Point,Reach} from './reach';
 
 const turn=2*Math.PI;
 const smooth=(x:number)=>x*x*(3-2*x);
@@ -108,14 +108,17 @@ export class GalacticSky {
 
 // At the fork, the silk splits around the colonies and rejoins downstream.
 // Beyond it, a tilted accretion ring gives the last turn a fixed destination.
-export function drawCrossing(c:CanvasRenderingContext2D,reach:Reach,t:number,w:number,h:number){
+export function drawCrossing(c:CanvasRenderingContext2D,reach:Reach,t:number,w:number,h:number,hitPaths:Point[][]){
   if(reach.hi>4&&reach.lo<12){
     for(let lane=0;lane<18;lane++){
+      const hit=lane%4===0||lane===17?[] as Point[]:null;
+      if(hit)hitPaths.push(hit);
       c.beginPath();
       for(let i=0;i<=77;i++){
         const u=i/77,s=4.5+7.5*u,b=reach.section(s),fan=Math.sin(Math.PI*u)**2;
         const v=lane/17;
         const p=reach.project({x:s,y:b.y+fan*(-1.08+.31*v+.12*Math.sin(7*u)),z:b.z+fan*(1.1+.66*v)});
+        hit?.push(p);
         if(i)c.lineTo(p.x,p.y);else c.moveTo(p.x,p.y);
       }
       c.strokeStyle=lane%4===0?'#dfc5ad67':'#ac9ec444';c.lineWidth=.73;c.stroke();

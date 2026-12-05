@@ -1,4 +1,6 @@
-import React, {useEffect,useState} from 'react';
+import React, {useEffect,useRef,useState} from 'react';
+import {StarPortrait} from './star-portrait';
+import {dispatches,initialRound,nextRound,openSites,placeStars,starPosition} from './star-round';
 import { profile } from '../content/site';
 
 export function Masthead() {
@@ -8,23 +10,36 @@ export function Masthead() {
   </header>;
 }
 
-function SignalStar({id,lit,onLight}:{id:number;lit:boolean;onLight:(id:number)=>void}){
-  return <button className={'signal-star signal-star-'+id} type="button" aria-label={'Signal star '+id}
+function SignalStar({id,lit,onLight,position}:{position:React.CSSProperties;id:number;lit:boolean;onLight:(id:number)=>void}){
+  return <button style={position} className={'signal-star signal-star-'+id} type="button" aria-label={'Signal star '+id}
     aria-pressed={lit} onClick={()=>onLight(id)}><i aria-hidden="true"/></button>;
 }
 
 export function Portfolio() {
   const [lit,setLit]=useState<ReadonlySet<number>>(()=>new Set());
+  const [round,setRound]=useState(initialRound);
+  const hero=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const el=hero.current!;
+    setRound(nextRound(initialRound,openSites(el),true));
+    const observer=new ResizeObserver(()=>{
+      const allowed=openSites(el);
+      setRound(old=>old.sites.every(i=>allowed.includes(i))?old:{...old,sites:placeStars(allowed,old.sites)});
+    });
+    observer.observe(el);observer.observe(el.querySelector('.identity-text')!);
+    return ()=>observer.disconnect();
+  },[]);
+  const reward=round.rewards[0];
   const revealed=lit.size===5;
   useEffect(()=>{
     if(!revealed)return;
-    const timer=window.setTimeout(()=>setLit(new Set()),7800);
+    const timer=window.setTimeout(()=>{setRound(nextRound(round,openSites(hero.current!)));setLit(new Set());},7800);
     return ()=>window.clearTimeout(timer);
-  },[revealed]);
+  },[revealed,round]);
   const light=(id:number)=>setLit(previous=>previous.has(id)?previous:new Set(previous).add(id));
-  const star=(id:number)=><SignalStar key={id} id={id} lit={lit.has(id)} onLight={light}/>;
+  const star=(id:number)=><SignalStar key={id} id={id} position={starPosition(id,round)} lit={lit.has(id)} onLight={light}/>;
   return <><main className="folio" id="main">
-    <section className="identity" id="opening" aria-labelledby="identity-title">
+    <section ref={hero} className="identity" id="opening" aria-labelledby="identity-title">
       <div className="identity-text">
         <p className="folio-label"><i/> Agentic Engineer</p>
         <h1 id="identity-title">David <em>Wong</em><span>.</span></h1>
@@ -52,8 +67,9 @@ export function Portfolio() {
     </section>
   </main>
     <div className="secret-announcement" data-revealed={revealed} role="status">{revealed&&<div className="secret-transmission">
-      <em>Wow, you found the secret code…</em>
-      <span>You have spent waaaay too much time clicking around on this site.</span>
+      {reward===3&&<StarPortrait/>}
+      <em>{dispatches[reward][0]}</em>
+      <span>{dispatches[reward][1]}</span>
     </div>}</div>
   </>;
 }

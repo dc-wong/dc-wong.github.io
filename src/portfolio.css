@@ -84,8 +84,7 @@ html,body{background:var(--night)}
 .signal-star i::before,.signal-star i::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   width:11px;height:1px;background:linear-gradient(90deg,transparent,var(--star),transparent)}
 .signal-star i::after{width:1px;height:9px;background:linear-gradient(transparent,var(--star),transparent)}
-.signal-star-1{left:76%;top:24%}.signal-star-2{left:22%;top:54%}.signal-star-3{left:77%;top:84%}
-.signal-star-4{left:43%;top:34%}.signal-star-5{left:63%;bottom:1%}
+.signal-star-4{top:4%}.signal-star-5{bottom:0}
 .secret-announcement{position:fixed;inset:0;z-index:4;display:grid;place-content:center;pointer-events:none;
   background-color:transparent;transition:background-color .75s ease-out}
 .secret-announcement[data-revealed=true]{background-color:#000;transition:background-color 1s ease-in 6.7s}
@@ -95,8 +94,5 @@ html,body{background:var(--night)}
 .secret-transmission em{display:block;font:italic 500 clamp(28px,4vw,54px)/1.05 var(--serif)}
 .secret-transmission span{display:block;margin:.7rem auto 0;max-width:34ch;font:15px/1.55 var(--sans)}
 @keyframes signal-reveal{0%,100%{opacity:0}12%,84%{opacity:1}}
-@media(max-width:720px){
-  .signal-star-1{left:83%;top:37%}.signal-star-2{left:20%;top:56%}
-  .signal-star-4{left:87%;top:3%}.signal-star-5{left:70%;bottom:0}
-}
+.star-portrait{display:block;width:min(76vw,55svh,510px);height:auto;max-width:100%;margin:0 auto 14px;mask-image:radial-gradient(ellipse 66% 70% at center,#000 66%,transparent 93%)}
 @media(prefers-reduced-motion:reduce){.secret-transmission{animation:none}.secret-announcement[data-revealed]{background:transparent;transition:none}.signal-star i{transition:none}}

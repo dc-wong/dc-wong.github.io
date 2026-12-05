@@ -42,7 +42,15 @@ export function WorldGround(){
     const root=el.closest('.home-surface')!;
     const scroller=window;
     const strings=new SilkStrings();
-    let pendingNote:Point|null=null;
+    let pendingNote:Point|null=null,mouseStrike:false|'ship'|'silk'=false;
+    let lastTap=-Infinity;
+    const otherFingers=new Map<number,Point>();
+    let multiTouch=false;
+    const strike=(p:Point,padding:number)=>{
+      if(current.poke(p)){strings.chord(p);return 'ship';}
+      if(current.touchesSilk(p,padding)){strings.pluck(p,true);return 'silk';}
+      return false;
+    };
     const media=matchMedia('(prefers-reduced-motion: reduce)');
     const touch=matchMedia('(pointer: coarse)');
     let boxes:DOMRect[]=[];
@@ -130,26 +138,40 @@ export function WorldGround(){
     const pos=(e:PointerEvent)=>{const r=el.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};};
     const clearInput=()=>{
       clearTimeout(finishTimer);
-      pendingNote=null;pointer=null;start=null;armed=null;draft=[];continuing=false;
+      mouseStrike=false;pendingNote=null;pointer=null;start=null;armed=null;draft=[];continuing=false;
       setDrawing(false);schedule();
     };
     const send=(points:Point[],dragged:boolean,openStop=true)=>{
       if(!frame){cancelAnimationFrame(job);draw(performance.now());}
       if(!frame)return;
-      if(dragged||!current.poke(points[0]))dispatch(points,dragged,openStop);
+      if(dragged)dispatch(points,true,openStop);
+      else{
+        const p=points[0],hit=mouseStrike||strike(p,touch.matches?29:19);
+        const now=performance.now();
+        if(hit==='silk'&&now-lastTap<380)current.pulse(p);
+        else if(hit!=='ship')dispatch(points,false,openStop);
+        lastTap=now;
+      }
       if(media.matches||frozen)current.step(.55);
       schedule();
     };
     const down=(e:PointerEvent)=>{
-      if(!e.isPrimary){if(e.pointerType==='touch')clearInput();return;}
+      if(!e.isPrimary){
+        if(e.pointerType==='touch'&&(pointer!==null||otherFingers.size>0)&&e.target instanceof Element&&!e.target.closest('a,button,dialog')){
+          otherFingers.set(e.pointerId,pos(e));multiTouch=true;
+        }
+        return;
+      }
       if(e.button!==0||pointer!==null||!(e.target instanceof Element))return;
       if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.clientX>=document.documentElement.clientWidth)return;
       if(e.target.closest('button,input,textarea,select,summary,dialog,[contenteditable="true"]')){clearInput();return;}
       clearTimeout(finishTimer);clearTimeout(arrivalTimer);mark();
       if(e.target.closest('a')){clearInput();return;}
       fromCopy=Boolean(e.target.closest('p,h1,h2,h3,li'));
-      continuing=Boolean(armed&&draft.length>1);
-      start=continuing?armed:pos(e);armed=null;pointer=e.pointerId;
+      const pressed=pos(e);
+      if(e.pointerType==='mouse')mouseStrike=strike(pressed,19);
+      multiTouch=false;continuing=Boolean(!mouseStrike&&armed&&draft.length>1&&performance.now()-lastTap>380);
+      start=continuing?armed:pressed;armed=null;pointer=e.pointerId;
       if(!continuing)draft=[start!];
       // Capture the bare canvas. Text and links keep their native selection
       // and click targets; window-level move/up finish those strokes too.
@@ -157,7 +179,7 @@ export function WorldGround(){
       schedule();
     };
     const move=(e:PointerEvent)=>{
-      if(!e.isPrimary)return;
+      if(!e.isPrimary||e.pointerType==='touch'&&multiTouch)return;
       const p=pos(e);
       if(e.pointerType!=='touch'){current.hand=p;current.touchMark=null;}
       if((pointer===e.pointerId&&start)||(armed&&e.pointerType==='mouse')){
@@ -167,8 +189,8 @@ export function WorldGround(){
           if(dy>=dx){clearInput();return;}
         }
         const prev=draft[draft.length-1]||armed||start!;
-        if(Math.hypot((p.x-prev.x)*el.clientWidth,(p.y-prev.y)*el.clientHeight)>=2){
-          if(current.touchesSilk(p)){
+        if(Math.hypot((p.x-prev.x)*el.clientWidth,(p.y-prev.y)*el.clientHeight)>=(armed&&draft.length<2?8:2)){
+          if(pointer===e.pointerId&&current.touchesSilk(p,e.pointerType==='touch'?29:19)){
             if(e.pointerType==='touch'&&!strings.ready)pendingNote=p;
             else strings.pluck(p,draft.length===1);
           }
@@ -185,17 +207,26 @@ export function WorldGround(){
       schedule();
     };
     const end=(e:PointerEvent)=>{
+      const other=otherFingers.get(e.pointerId);
+      if(other){
+        otherFingers.delete(e.pointerId);
+        const tip=pos(e);
+        if(e.type==='pointerup'&&Math.hypot((tip.x-other.x)*el.clientWidth,(tip.y-other.y)*el.clientHeight)<9){
+          strike(tip,29);schedule();
+        }
+        return;
+      }
       if(pointer!==e.pointerId)return;
       if(e.type!=='pointerup'||!start){mark();clearInput();return;}
       const tip=pos(e),length=Math.hypot((tip.x-start.x)*el.clientWidth,(tip.y-start.y)*el.clientHeight);
+      if(multiTouch&&length>=9){clearInput();return;}
       if(e.pointerType==='touch'&&draft.length===1&&length>=9&&
         Math.abs(tip.y-start.y)*el.clientHeight>=Math.abs(tip.x-start.x)*el.clientWidth){clearInput();return;}
       const dragged=continuing||draft.length>1||length>=(e.pointerType==='touch'?9:3);
       const selection=window.getSelection();
       if(!(dragged&&fromCopy&&selection&&!selection.isCollapsed)){
         if(e.pointerType==='touch')current.touchMark=tip;
-        if(!dragged&&current.touchesSilk(tip))strings.pluck(tip,true);
-        else if(pendingNote)strings.pluck(pendingNote,true);
+        if(dragged&&pendingNote)strings.pluck(pendingNote,true);
         send(dragged?[...draft,tip]:[tip],dragged);
         clearInput();
         if(!dragged&&e.pointerType==='mouse')armed=tip;
@@ -229,6 +260,7 @@ export function WorldGround(){
     const ready=()=>{if(disposed||!el.isConnected)return;measure();};
     document.fonts.ready.then(ready);
     window.addEventListener('pointerdown',down,true);window.addEventListener('pointermove',move,{passive:true,capture:true});
+    window.addEventListener('touchend',strings.retryGesture,{passive:true});window.addEventListener('click',strings.retryGesture);
     window.addEventListener('blur',clearInput);
     window.addEventListener('pointerup',end,true);window.addEventListener('pointercancel',end,true);el.addEventListener('lostpointercapture',end);
     el.addEventListener('keydown',keyboard);el.addEventListener('blur',blur);
@@ -239,6 +271,7 @@ export function WorldGround(){
     return()=>{
       disposed=true;strings.close();window.clearTimeout(arrivalTimer);mark();cancelAnimationFrame(job);intersect.disconnect();resize.disconnect();current.hand=null;current.link=null;
       window.removeEventListener('pointerdown',down,true);window.removeEventListener('pointermove',move,true);
+      window.removeEventListener('touchend',strings.retryGesture);window.removeEventListener('click',strings.retryGesture);
       window.removeEventListener('blur',clearInput);clearTimeout(finishTimer);
       window.removeEventListener('pointerup',end,true);window.removeEventListener('pointercancel',end,true);el.removeEventListener('lostpointercapture',end);
       el.removeEventListener('keydown',keyboard);el.removeEventListener('blur',blur);
