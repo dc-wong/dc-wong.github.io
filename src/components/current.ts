@@ -1,3 +1,4 @@
+import {BronzeHunter,drawSpaceports} from './spaceports';
 import {Shoals} from './shoals';
 import {GalacticSky, drawCrossing} from './galaxy';
 import {swimCourse} from './flight';
@@ -51,6 +52,8 @@ export class Current{
   private seed=Math.floor(Math.random()*1_000_000);
   private shoals=new Shoals(this.seed);
   private sky=new GalacticSky(this.seed);
+  private hunter=new BronzeHunter();
+  touchMark:Point|null=null;
   private mesh=fullMesh;
   private xs=new Float32Array(fullMesh.lanes*fullMesh.steps);
   private ys=new Float32Array(fullMesh.lanes*fullMesh.steps);
@@ -78,6 +81,17 @@ export class Current{
       if(d<min){best=j;min=d;}
     }
     return mix(this.view!.lo,this.view!.hi,best/(steps-1));
+  }
+  touchesSilk(p:Point){
+    if(!this.frame||!this.view)return false;
+    const {steps,lanes}=this.mesh,x=p.x*this.frame.w,y=p.y*this.frame.h;
+    for(let j=0;j<steps;j++){
+      const far=(lanes-1)*steps+j;
+      const dx=this.xs[far]-this.xs[j],dy=this.ys[far]-this.ys[j];
+      const u=clamp(((x-this.xs[j])*dx+(y-this.ys[j])*dy)/(dx*dx+dy*dy||1));
+      if(Math.hypot(x-this.xs[j]-u*dx,y-this.ys[j]-u*dy)<12)return true;
+    }
+    return false;
   }
   pulse(p:Point){
     if(!this.view||!this.frame)return;
@@ -185,10 +199,10 @@ export class Current{
         }
       }
       // Carriers keep world coordinates as the reader moves past them.
-      const first=Math.floor((reach.lo-this.time*.30)*5);
-      for(let id=first;id<first+Math.ceil((reach.hi-reach.lo)*5);id++){
+      const first=Math.floor((reach.lo-this.time*.30)*3);
+      for(let id=first;id<first+Math.ceil((reach.hi-reach.lo)*3);id++){
         const phase=noise(id+11)*Math.PI*2;
-        const s=id/5+this.time*.30+.11*Math.sin(this.time*.81+phase);
+        const s=id/3+this.time*.30+.11*Math.sin(this.time*.81+phase);
         const lane=(at:number)=>(noise(id)-.5)*1.30+.21*Math.sin(2.7*at+phase)+.09*Math.sin(4.1*at-phase);
         const v=lane(s);
         const p=reach.thread(reach.section(s),v);
@@ -198,6 +212,7 @@ export class Current{
         c.strokeStyle=light?'#926a4594':'#f8dbb4bf';c.lineWidth=1.25;
         c.beginPath();c.moveTo(tail.x,tail.y);c.lineTo(p.x,p.y);c.stroke();
       }
+      drawSpaceports(c,reach,w,h,this.time,this.seed);
     };
     this.shoals.draw(c,reach,w,h,this.time,this.hand,this.echo,light,drawSilk);
     // Touchpoints grow from the closest thread as short tangent continuations.
@@ -232,6 +247,7 @@ export class Current{
       });
       c.restore();
     }
+    this.hunter.draw(c,reach,w,h,this.time,this.hand??this.touchMark);
     if(draft.length){
       c.save();c.strokeStyle=ink;c.lineWidth=.9;c.globalAlpha=.55;
       trace(c,draft,w,h);

@@ -1,6 +1,7 @@
 import React, {createContext,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {useLocation} from 'react-router-dom';
 import {Current, Frame, Point} from './current';
+import {SilkStrings} from './silk-strings';
 import {flightPoint} from './flight';
 
 const Context=createContext<{current:Current;covered:boolean}|null>(null);
@@ -40,6 +41,8 @@ export function WorldGround(){
     if(!ctx||covered)return;
     const root=el.closest('.home-surface')!;
     const scroller=window;
+    const strings=new SilkStrings();
+    let pendingNote:Point|null=null;
     const media=matchMedia('(prefers-reduced-motion: reduce)');
     const touch=matchMedia('(pointer: coarse)');
     let boxes:DOMRect[]=[];
@@ -127,7 +130,7 @@ export function WorldGround(){
     const pos=(e:PointerEvent)=>{const r=el.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};};
     const clearInput=()=>{
       clearTimeout(finishTimer);
-      pointer=null;start=null;armed=null;draft=[];continuing=false;
+      pendingNote=null;pointer=null;start=null;armed=null;draft=[];continuing=false;
       setDrawing(false);schedule();
     };
     const send=(points:Point[],dragged:boolean,openStop=true)=>{
@@ -141,7 +144,7 @@ export function WorldGround(){
       if(!e.isPrimary){if(e.pointerType==='touch')clearInput();return;}
       if(e.button!==0||pointer!==null||!(e.target instanceof Element))return;
       if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.clientX>=document.documentElement.clientWidth)return;
-      if(e.target.closest('button,input,textarea,select,summary,dialog,[contenteditable="true"]'))return;
+      if(e.target.closest('button,input,textarea,select,summary,dialog,[contenteditable="true"]')){clearInput();return;}
       clearTimeout(finishTimer);clearTimeout(arrivalTimer);mark();
       if(e.target.closest('a')){clearInput();return;}
       fromCopy=Boolean(e.target.closest('p,h1,h2,h3,li'));
@@ -156,7 +159,7 @@ export function WorldGround(){
     const move=(e:PointerEvent)=>{
       if(!e.isPrimary)return;
       const p=pos(e);
-      if(e.pointerType!=='touch')current.hand=p;
+      if(e.pointerType!=='touch'){current.hand=p;current.touchMark=null;}
       if((pointer===e.pointerId&&start)||(armed&&e.pointerType==='mouse')){
         if(e.pointerType==='touch'&&start&&draft.length===1){
           const dx=Math.abs(p.x-start.x)*el.clientWidth,dy=Math.abs(p.y-start.y)*el.clientHeight;
@@ -165,6 +168,10 @@ export function WorldGround(){
         }
         const prev=draft[draft.length-1]||armed||start!;
         if(Math.hypot((p.x-prev.x)*el.clientWidth,(p.y-prev.y)*el.clientHeight)>=2){
+          if(current.touchesSilk(p)){
+            if(e.pointerType==='touch'&&!strings.ready)pendingNote=p;
+            else strings.pluck(p,draft.length===1);
+          }
           if(!draft.length)draft.push(prev);
           if(draft.length===1)setDrawing(true);
           if(draft.length>=512)draft=draft.filter((_,i)=>i%2===0);
@@ -186,6 +193,9 @@ export function WorldGround(){
       const dragged=continuing||draft.length>1||length>=(e.pointerType==='touch'?9:3);
       const selection=window.getSelection();
       if(!(dragged&&fromCopy&&selection&&!selection.isCollapsed)){
+        if(e.pointerType==='touch')current.touchMark=tip;
+        if(!dragged&&current.touchesSilk(tip))strings.pluck(tip,true);
+        else if(pendingNote)strings.pluck(pendingNote,true);
         send(dragged?[...draft,tip]:[tip],dragged);
         clearInput();
         if(!dragged&&e.pointerType==='mouse')armed=tip;
@@ -212,7 +222,7 @@ export function WorldGround(){
       const shifts:Record<string,Point>={ArrowLeft:{x:-.045,y:0},ArrowRight:{x:.045,y:0},ArrowUp:{x:0,y:-.045},ArrowDown:{x:0,y:.045}};
       const step=shifts[e.key];
       if(step){e.preventDefault();if(!draft.length)draft=[lastPoint];draft.push({x:Math.max(0,Math.min(1,lastPoint.x+step.x)),y:Math.max(0,Math.min(1,lastPoint.y+step.y))});}
-      else if(e.key==='Enter'||e.key===' '){e.preventDefault();dispatch(draft.length>1?draft:[lastPoint],draft.length>1);draft=[];if(media.matches||frozen)current.step(.55);}
+      else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(current.touchesSilk(lastPoint))strings.pluck(lastPoint,true);dispatch(draft.length>1?draft:[lastPoint],draft.length>1);draft=[];if(media.matches||frozen)current.step(.55);}
       schedule();
     };
     const blur=()=>{setHint('');if(pointer===null&&!armed)draft=[];schedule();};
@@ -227,7 +237,7 @@ export function WorldGround(){
     scroller.addEventListener('scroll',scroll,{passive:true});document.addEventListener('visibilitychange',change);media.addEventListener('change',change);
     current.link=null;measure();
     return()=>{
-      disposed=true;window.clearTimeout(arrivalTimer);mark();cancelAnimationFrame(job);intersect.disconnect();resize.disconnect();current.hand=null;current.link=null;
+      disposed=true;strings.close();window.clearTimeout(arrivalTimer);mark();cancelAnimationFrame(job);intersect.disconnect();resize.disconnect();current.hand=null;current.link=null;
       window.removeEventListener('pointerdown',down,true);window.removeEventListener('pointermove',move,true);
       window.removeEventListener('blur',clearInput);clearTimeout(finishTimer);
       window.removeEventListener('pointerup',end,true);window.removeEventListener('pointercancel',end,true);el.removeEventListener('lostpointercapture',end);

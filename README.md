@@ -6,6 +6,7 @@ Work, Research, and About open as dialogs over the field. Each has a shareable U
 
 ## Explore the field
 
+- Pluck the silk for a quiet pentatonic note. Moving from the upper left toward the lower right raises the pitch. Small settled worlds along its edges exchange shuttles.
 - Tap a ship to send a wake through its neighbors.
 - Drag to draw a route. End on Work, Research, or About to open that section. On touchscreens, draw horizontally and scroll vertically.
 - With the canvas focused, use the arrow keys to draw, Enter to send, and Escape to pause or resume. The site also respects the system’s reduced-motion setting.

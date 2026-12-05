@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect,useState} from 'react';
 import { profile } from '../content/site';
 
 export function Masthead() {
@@ -8,7 +8,22 @@ export function Masthead() {
   </header>;
 }
 
+function SignalStar({id,lit,onLight}:{id:number;lit:boolean;onLight:(id:number)=>void}){
+  return <button className={'signal-star signal-star-'+id} type="button" aria-label={'Signal star '+id}
+    aria-pressed={lit} onClick={()=>onLight(id)}><i aria-hidden="true"/></button>;
+}
+
 export function Portfolio() {
+  const [lit,setLit]=useState<ReadonlySet<number>>(()=>new Set());
+  const [revealed,setRevealed]=useState(false);
+  useEffect(()=>{
+    if(lit.size!==5)return;
+    setRevealed(true);
+    const timer=window.setTimeout(()=>setRevealed(false),7800);
+    return ()=>window.clearTimeout(timer);
+  },[lit.size]);
+  const light=(id:number)=>setLit(previous=>previous.has(id)?previous:new Set(previous).add(id));
+  const star=(id:number)=><SignalStar key={id} id={id} lit={lit.has(id)} onLight={light}/>;
   return <main className="folio" id="main">
     <section className="identity" id="opening" aria-labelledby="identity-title">
       <div className="identity-text">
@@ -21,7 +36,7 @@ export function Portfolio() {
         <a data-stop href="/research/"><i aria-hidden="true"/>Research</a>
         <a data-stop href="/about/"><i aria-hidden="true"/>About</a>
       </nav>
-      <a className="follow-current" href="#outlook">Follow the current <span aria-hidden="true">↓</span></a>
+      {[1,2,3].map(star)}
     </section>
     <section className="outlook" id="outlook" aria-labelledby="questions-title">
       <header>
@@ -34,7 +49,12 @@ export function Portfolio() {
         <a href="/work/milo/"><small>Interface design</small><h3>What if the button is the hard part?</h3><p>For MILO, our assistive robotic arm, I worked on a way for someone to ask for a glass of water using their voice.</p><span>Meet MILO <b aria-hidden="true">→</b></span></a>
         <a href="/gazeval/" id="sources"><small>Human judgment</small><h3>What does an expert see that a model misses?</h3><p>We followed sixteen radiologists’ eyes as they read chest X-rays to find out what makes a synthetic image convincing.</p><span>Explore GazeVal <b aria-hidden="true">→</b></span></a>
       </div>
+      {[4,5].map(star)}
     </section>
+    <div className="secret-announcement" role="status">{revealed&&<div className="secret-transmission">
+      <em>Wow, you found the secret code…</em>
+      <span>You have spent waaaay too much time clicking around on this site.</span>
+    </div>}</div>
   </main>;
 }
 
