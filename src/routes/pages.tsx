@@ -14,8 +14,8 @@ export function ProjectDetail(){
   const {slug}=useParams();const p=projects.find(i=>i.slug===slug);if(!p)return <NotFound/>;
   const path='/work/'+p.slug+'/',note=notes.find(n=>n.related===path);
   const flow=workflows[p.slug];
-  const figure=p.slug==='milo'?<figure className="prototype-figure">
-    <img src={p.image} alt={p.imageAlt} width="602" height="918"/>
+  const figure=p.figure?<figure className="prototype-figure">
+    <img src={p.figure.src} alt={p.figure.alt} width="602" height="918"/>
     <figcaption>MILO arm prototype</figcaption>
   </figure>:undefined;
   return <RecordPage title={p.title} kicker={p.category} summary={p.summary} figure={figure}>

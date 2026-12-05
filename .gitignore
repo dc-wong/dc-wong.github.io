@@ -3,3 +3,4 @@ lib
 lib-esm
 _bundles
 .local/
+.DS_Store

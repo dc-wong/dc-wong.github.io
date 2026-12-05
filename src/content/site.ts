@@ -72,8 +72,7 @@ export type Project = {
   summary: string;
   contribution: string;
   outcome: string;
-  image: string;
-  imageAlt: string;
+  figure?: { src: string; alt: string };
   links: LinkItem[];
 };
 
@@ -85,8 +84,6 @@ export const projects: Project[] = [
     summary: 'An executive-facing natural gas market intelligence and risk-monitoring application built in Palantir Foundry and AIP with real EIA data.',
     contribution: 'Built Pipeline Builder transformations, time-series indicators, price projections, an Ontology for markets and risk alerts, and governed Workshop Actions.',
     outcome: 'Brought market context and AI-assisted interpretation into one decision-support workflow.',
-    image: '/assets/projects/Palantir-Emblem.png',
-    imageAlt: 'Palantir emblem',
     links: [],
   },
   {
@@ -96,8 +93,7 @@ export const projects: Project[] = [
     summary: 'A voice-controlled robotic arm designed to help people with limited upper-limb strength with everyday tasks.',
     contribution: 'Developed the voice recognition and response system, including a microphone for noisy environments and integration with Arduino speech recognition.',
     outcome: 'RESNA Student Design Challenge finalist in 2024; honorable mention from the TOM Global Innovation Challenge in 2025.',
-    image: '/assets/projects/milo_arm.png',
-    imageAlt: 'MILO robotic arm prototype',
+    figure: { src: '/assets/projects/milo_arm.png', alt: 'MILO robotic arm prototype' },
     links: [{ label: 'Project page', href: 'https://numedicalmakers.org/project1.html' }],
   },
   {
@@ -107,8 +103,6 @@ export const projects: Project[] = [
     summary: 'A concept for a large-volume on-body medicine delivery system developed for the Sanofi Design Innovation Challenge.',
     contribution: 'Worked on a design intended to offer an at-home alternative to IV infusions, informed by patient feedback and market analysis.',
     outcome: 'Public project details remain limited.',
-    image: '/assets/projects/sanofi_logo.jpeg',
-    imageAlt: 'Sanofi logo',
     links: [{ label: 'Competition page', href: 'https://sanofi-challenge.web.app/' }],
   },
 ];
