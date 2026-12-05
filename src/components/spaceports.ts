@@ -1,5 +1,6 @@
+import type {ScoutTarget} from './mobile-pilot';
 import {flightPoint} from './flight';
-import type {Point,Reach,Vector} from './reach';
+import {seamOffset,type Point,type Reach,type Vector} from './reach';
 
 const tau=Math.PI*2;
 
@@ -45,6 +46,8 @@ export function drawSpaceports(c:CanvasRenderingContext2D,reach:Reach,w:number,h
   c.restore();
 }
 
+export type HunterContact=Point&{speed:number;heading:number;catchAge:number};
+
 export class BronzeHunter{
   private position:Vector|null=null;
   private heading=0;
@@ -52,31 +55,54 @@ export class BronzeHunter{
   private caughtAt=-Infinity;
   private latched=false;
 
-  draw(c:CanvasRenderingContext2D,reach:Reach,w:number,h:number,time:number,target:Point|null){
+  draw(c:CanvasRenderingContext2D,reach:Reach,w:number,h:number,time:number,target:Point|null,viewport?:ScoutTarget['viewport'],course?:Point):HunterContact|null{
     const dt=this.lastTime===null?0:Math.min(.10,Math.max(0,time-this.lastTime));
     this.lastTime=time;
     if(!this.position){
-      if(!target)return;
+      if(!target)return null;
       this.position=reach.unproject({x:w*.87,y:h*.65},6);
     }
     const ship=this.position;
+    const speed=viewport?Math.min(58,Math.max(35,Math.min(viewport.width,viewport.height)*.11)):0;
     if(target){
       const here=reach.project(ship);
-      const mark=reach.unproject({x:target.x*w,y:target.y*h},here.z);
+      let dxScreen=target.x*w-here.x, dyScreen=target.y*h-here.y;
+      if(viewport){
+        dxScreen=seamOffset(dxScreen,viewport.width);
+        dyScreen=seamOffset(dyScreen,viewport.height);
+      }
+      const pixels=Math.hypot(dxScreen,dyScreen);
+      if(viewport&&course){
+        // Cut across the scout's course at a distance; aim directly at close range.
+        const lead=Math.min(.8,Math.max(0,(pixels-16)/180));
+        dxScreen=seamOffset(dxScreen+course.x*lead,viewport.width);
+        dyScreen=seamOffset(dyScreen+course.y*lead,viewport.height);
+      }
+      const mark=reach.unproject({x:here.x+dxScreen,y:here.y+dyScreen},here.z);
       const dx=mark.x-ship.x,dy=mark.y-ship.y,dz=mark.z-ship.z;
-      const gap=Math.hypot(dx,dy,dz),stride=Math.min(gap,dt*.19);
+      const gap=Math.hypot(dx,dy,dz);
+      const step=viewport?speed*dt*gap/(Math.hypot(dxScreen,dyScreen)||1):dt*.19;
+      const stride=Math.min(gap,step);
       if(gap>.001){
         ship.x+=dx/gap*stride;ship.y+=dy/gap*stride;ship.z+=dz/gap*stride;
-        const wanted=Math.atan2(target.y*h-here.y,target.x*w-here.x);
+        const wanted=Math.atan2(dyScreen,dxScreen);
         const turn=Math.atan2(Math.sin(wanted-this.heading),Math.cos(wanted-this.heading));
         this.heading+=turn*(1-Math.exp(-dt*3));
       }
-      const pixels=Math.hypot(target.x*w-here.x,target.y*h-here.y);
       if(pixels>48)this.latched=false;
-      if(pixels<6&&!this.latched){this.latched=true;this.caughtAt=time;}
+      const contactRadius=viewport?11:6; // Both mobile hulls have a visible nose and wings.
+      if(pixels<contactRadius&&!this.latched){this.latched=true;this.caughtAt=time;}
     }
     const p=reach.project(ship);
-    if(p.x<0||p.x>w||p.y<0||p.y>h)return;
+    if(viewport){
+      const lapsX=Math.floor((p.x-viewport.left)/viewport.width);
+      const lapsY=Math.floor((p.y-viewport.top)/viewport.height);
+      if(lapsX||lapsY){
+        p.x-=lapsX*viewport.width;p.y-=lapsY*viewport.height;
+        this.position=reach.unproject(p,p.z);
+      }
+    }
+    if(p.x<0||p.x>w||p.y<0||p.y>h)return null;
     c.save();c.translate(p.x,p.y);c.rotate(this.heading);
     c.fillStyle='#b885606b';c.beginPath();c.moveTo(-3.5,-1.1);c.lineTo(-8-Math.sin(time*3),0);c.lineTo(-3.5,1.1);c.fill();
     c.fillStyle='#765541';c.strokeStyle='#c7a17c';c.lineWidth=.7;
@@ -88,5 +114,6 @@ export class BronzeHunter{
       const line='i caught you!',x=Math.max(5,Math.min(w-c.measureText(line).width-5,p.x+10)),y=Math.max(18,p.y-9);
       c.strokeStyle='#211d24';c.lineWidth=3;c.strokeText(line,x,y);c.fillStyle='#efd2b3';c.fillText(line,x,y);c.restore();
     }
+    return viewport?{x:p.x,y:p.y,speed,heading:this.heading,catchAge:age}:null;
   }
 }

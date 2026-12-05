@@ -1,6 +1,8 @@
-import {BronzeHunter,drawSpaceports} from './spaceports';
+import type {ScoutTarget} from './mobile-pilot';
+import {BronzeHunter,drawSpaceports,type HunterContact} from './spaceports';
 import {Shoals} from './shoals';
-import {GalacticSky, drawCrossing} from './galaxy';
+import {GalacticSky, drawRing} from './galaxy';
+import {drawBranches} from './silk-branches';
 import {swimCourse} from './flight';
 import {distantLight,makeReach,selvage,type Point,type Vector,type Reach} from './reach';
 export type {Point} from './reach';
@@ -53,7 +55,10 @@ export class Current{
   private shoals=new Shoals(this.seed);
   private sky=new GalacticSky(this.seed);
   private hunter=new BronzeHunter();
-  touchMark:Point|null=null;
+  scout:ScoutTarget|null=null;
+  hunterContact:HunterContact|null=null;
+  private hunterTime=0;
+  advanceHunter(dt:number){this.hunterTime+=dt;}
   private mesh=fullMesh;
   private xs=new Float32Array(fullMesh.lanes*fullMesh.steps);
   private ys=new Float32Array(fullMesh.lanes*fullMesh.steps);
@@ -82,7 +87,7 @@ export class Current{
     }
     return mix(this.view!.lo,this.view!.hi,best/(steps-1));
   }
-  private crossing:Point[][]=[];
+  private branchPaths:Point[][]=[];
   touchesSilk(p:Point,padding=18){
     if(!this.frame||!this.view)return false;
     const {steps,lanes}=this.mesh,x=p.x*this.frame.w,y=p.y*this.frame.h;
@@ -92,13 +97,13 @@ export class Current{
       return (x-ax-u*dx)**2+(y-ay-u*dy)**2<=padding**2;
     };
     // Test continuous longitudinal threads, including both selvages and
-    // the fork. The projected spacing between cross-sections is uneven.
+    // the visible branches. The projected spacing between cross-sections is uneven.
     for(let lane=0;lane<lanes;lane+=4){
       const base=lane*steps;
       for(let i=base+1;i<base+steps;i++)if(near(this.xs[i-1],this.ys[i-1],this.xs[i],this.ys[i]))return true;
     }
     for(let i=(lanes-1)*steps+1;i<lanes*steps;i++)if(near(this.xs[i-1],this.ys[i-1],this.xs[i],this.ys[i]))return true;
-    for(const path of this.crossing)for(let i=1;i<path.length;i++){
+    for(const path of this.branchPaths)for(let i=1;i<path.length;i++){
       if(near(path[i-1].x,path[i-1].y,path[i].x,path[i].y))return true;
     }
     return false;
@@ -151,20 +156,25 @@ export class Current{
     this.sky.paint(c,reach,w,h);
     this.shoals.water(c,reach,w,light);
     distantLight(c,reach,w,h,light,this.time);
-    this.crossing=[];
-    drawCrossing(c,reach,this.time,w,h,this.crossing);
+    this.branchPaths=[];
+    drawRing(c,reach,this.time,w,h);
     const ink=light?'#947358':'#e3bb91';
+    const strainAt=(s:number)=>{
+      let strain=0;
+      for(const echo of this.echo){
+        const age=this.time-echo.at,d=(Math.abs(s-echo.s)-age*1.12)/.52;
+        strain+=Math.exp(-d*d-age*.55)*Math.sin(d*2.2);
+      }
+      return Math.tanh(strain);
+    };
     const drawSilk=()=>{
+      drawBranches(c,reach,this.time,this.seed,this.branchPaths,lanes,strainAt);
       for(let j=0;j<steps;j++){
         const s=mix(reach.lo,reach.hi,j/(steps-1)),slice=reach.section(s);
-        let strain=0;
-        for(const echo of this.echo){
-          const age=this.time-echo.at,d=(Math.abs(s-echo.s)-age*1.12)/.52;
-          strain+=Math.exp(-d*d-age*.55)*Math.sin(d*2.2);
-        }
+        const strain=strainAt(s);
         for(let k=0;k<lanes;k++){
           const v=selvage(k/(lanes-1)*2-1,s,this.time);
-          const p=reach.thread(slice,v,Math.tanh(strain));
+          const p=reach.thread(slice,v,strain);
           const i=k*steps+j;this.xs[i]=p.x;this.ys[i]=p.y;
           if(k===Math.floor(lanes/2))this.depths[j]=p.z;
         }
@@ -258,7 +268,7 @@ export class Current{
       });
       c.restore();
     }
-    this.hunter.draw(c,reach,w,h,this.time,this.hand??this.touchMark);
+    this.hunterContact=this.hunter.draw(c,reach,w,h,this.hunterTime,this.scout??this.hand,this.scout?.viewport,this.scout?.course);
     if(draft.length){
       c.save();c.strokeStyle=ink;c.lineWidth=.9;c.globalAlpha=.55;
       trace(c,draft,w,h);

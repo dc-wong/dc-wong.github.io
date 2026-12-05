@@ -1,7 +1,9 @@
 import React, {createContext,useContext,useEffect,useMemo,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {useLocation} from 'react-router-dom';
 import {Current, Frame, Point} from './current';
 import {SilkStrings} from './silk-strings';
+import {MobilePilot,type TiltNotice} from './mobile-pilot';
 import {flightPoint} from './flight';
 
 const Context=createContext<{current:Current;covered:boolean}|null>(null);
@@ -33,7 +35,10 @@ export function WorldGround(){
   const {current,covered}=useContext(Context)!;
   const {pathname}=useLocation();
   const ref=useRef<HTMLCanvasElement>(null),front=useRef<HTMLCanvasElement>(null);
+  const scoutButton=useRef<HTMLButtonElement>(null);
+  const pilot=useMemo(()=>new MobilePilot(),[]);
   const [drawing,setDrawing]=useState(false);
+  const [notice,setNotice]=useState<TiltNotice>('hidden');
   const [hint,setHint]=useState('');
   useEffect(()=>{
     const el=ref.current!,ctx=el.getContext('2d',{alpha:false}),near=front.current!;
@@ -106,7 +111,8 @@ export function WorldGround(){
         });
       }
       if(!frame||!frame.w||!frame.h)return;
-      if(!last||now-last>=32||media.matches||frozen){
+      const flying=touch.matches&&pilot.engaged;
+      if(!last||now-last>=32||(media.matches&&!flying)||frozen){
         // Changing a canvas dimension discards its bitmap. Resize only before
         // painting so a layout notification cannot present an empty frame.
         const ratio=Math.min(devicePixelRatio||1,touch.matches?1.25:1.6);
@@ -116,6 +122,8 @@ export function WorldGround(){
         const dt=last?Math.min(.09,(now-last)/1000):0;
         const cameraBlend=1-Math.exp(-dt*12);
         if(!media.matches&&!frozen&&dt)current.step(dt);
+        if(!frozen&&(!media.matches||flying))current.advanceHunter(dt);
+        current.scout=touch.matches?pilot.frame(scoutButton.current!,frame.w,frame.h,frozen?0:dt,!media.matches,current.hunterContact):null;
         last=now;ctx.setTransform(el.width/frame.w,0,0,el.height/frame.h,0,0);
         const target=frame.distance;
         if(cameraDistance===undefined||media.matches||frozen)cameraDistance=target;
@@ -128,7 +136,7 @@ export function WorldGround(){
           current.foreground(surface,boxes,frame.w,frame.h,false);
         }
       }
-      if(!media.matches&&!frozen)job=requestAnimationFrame(draw);
+      if(!frozen&&(!media.matches||touch.matches&&pilot.engaged))job=requestAnimationFrame(draw);
     };
     const schedule=()=>{if(!job&&!document.hidden&&visible)job=requestAnimationFrame(draw);};
     const measure=()=>{dirty=true;schedule();};
@@ -181,7 +189,7 @@ export function WorldGround(){
     const move=(e:PointerEvent)=>{
       if(!e.isPrimary||e.pointerType==='touch'&&multiTouch)return;
       const p=pos(e);
-      if(e.pointerType!=='touch'){current.hand=p;current.touchMark=null;}
+      if(e.pointerType!=='touch')current.hand=p;
       if((pointer===e.pointerId&&start)||(armed&&e.pointerType==='mouse')){
         if(e.pointerType==='touch'&&start&&draft.length===1){
           const dx=Math.abs(p.x-start.x)*el.clientWidth,dy=Math.abs(p.y-start.y)*el.clientHeight;
@@ -225,7 +233,6 @@ export function WorldGround(){
       const dragged=continuing||draft.length>1||length>=(e.pointerType==='touch'?9:3);
       const selection=window.getSelection();
       if(!(dragged&&fromCopy&&selection&&!selection.isCollapsed)){
-        if(e.pointerType==='touch')current.touchMark=tip;
         if(dragged&&pendingNote)strings.pluck(pendingNote,true);
         send(dragged?[...draft,tip]:[tip],dragged);
         clearInput();
@@ -267,8 +274,19 @@ export function WorldGround(){
     root.addEventListener('pointerleave',leave);root.addEventListener('pointerover',pointToLink);root.addEventListener('focusin',pointToLink);
     root.addEventListener('pointerout',releaseLink);root.addEventListener('focusout',releaseLink);
     scroller.addEventListener('scroll',scroll,{passive:true});document.addEventListener('visibilitychange',change);media.addEventListener('change',change);
-    current.link=null;measure();
+    let detachPilot:(()=>void)|undefined;
+    const bindPilot=()=>{
+      detachPilot?.();
+      detachPilot=touch.matches?pilot.bind(scoutButton.current!,schedule,setNotice):undefined;
+      if(!touch.matches)setNotice('hidden');
+      current.scout=null;change();
+    };
+    touch.addEventListener('change',bindPilot);
+    window.visualViewport?.addEventListener('resize',measure);
+    current.link=null;bindPilot();
     return()=>{
+      detachPilot?.();current.scout=null;touch.removeEventListener('change',bindPilot);
+      window.visualViewport?.removeEventListener('resize',measure);
       disposed=true;strings.close();window.clearTimeout(arrivalTimer);mark();cancelAnimationFrame(job);intersect.disconnect();resize.disconnect();current.hand=null;current.link=null;
       window.removeEventListener('pointerdown',down,true);window.removeEventListener('pointermove',move,true);
       window.removeEventListener('touchend',strings.retryGesture);window.removeEventListener('click',strings.retryGesture);
@@ -279,9 +297,22 @@ export function WorldGround(){
       root.removeEventListener('pointerout',releaseLink);root.removeEventListener('focusout',releaseLink);
       scroller.removeEventListener('scroll',scroll);document.removeEventListener('visibilitychange',change);media.removeEventListener('change',change);
     };
-  },[current,covered,pathname]);
+  },[current,covered,pathname,pilot]);
+  // The last child reserves the bar’s own height below the footer links.
+  const surface=!covered&&notice!=='hidden'?ref.current?.closest('.home-surface'):null;
   return <><div className="world-ground">
     <canvas ref={ref} className={'current-canvas'+(drawing?' drawing':'')} tabIndex={0} aria-label="Conduct the current. Tap a sail to stir its school. Click and move, or drag, to draw. End a drag on a named stop to open it. Arrow keys draw, Enter sends, Escape pauses motion." onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))setHint('Arrow keys draw · Enter sends · Escape pauses');}}/>
+    <button type="button" ref={scoutButton} className="scout-ship" aria-label="Scout ship. Tap for motion controls or drag to steer."><i aria-hidden="true"><b/></i></button>
     {hint&&<small className="key-hint">{hint}</small>}
-  </div><canvas ref={front} aria-hidden="true" className="near-filaments"/></>;
+  </div>
+  {surface&&createPortal(<aside className="tilt-invite" aria-label="Optional motion controls">
+    <p aria-live="polite">{notice==='unavailable'
+      ? 'Motion access is off. You can still drag the little blue ship.'
+      : <>Thanks for visiting on mobile! Want to steer a little Easter egg by tilt? Your motion readings stay on this device. I never save or send them.</>}</p>
+    <div>
+      {notice!=='unavailable'&&<button type="button" className="tilt-enable" disabled={notice==='pending'} onClick={()=>pilot.requestTilt?.()}>{notice==='pending'?'Waiting for permission…':'Enable tilt'}</button>}
+      <button type="button" disabled={notice==='pending'} onClick={()=>{pilot.dismissNotice();setNotice('hidden');}}>{notice==='unavailable'?'Got it':'Not now'}</button>
+    </div>
+  </aside>,surface)}
+  <canvas ref={front} aria-hidden="true" className="near-filaments"/></>;
 }

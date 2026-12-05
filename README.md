@@ -7,6 +7,8 @@ Work, Research, and About open as dialogs over the field. Each has a shareable U
 ## Explore the field
 
 - Pluck the silk for a quiet pentatonic note. Moving from the upper left toward the lower right raises the pitch. Small settled worlds along its edges exchange shuttles.
+- Watch the small bundles at the edges of the silk. Some peel into the distance, some join the weave, and some briefly split and come together again.
+- On phones and tablets, choose **Enable tilt** in the optional motion notice. Choose **Not now** and the scout flies its own winding course. The blue scout uses readings on-device, only while the field is open. Hold the device comfortably when you start, then lean farther to accelerate. Tap again to recalibrate, or drag the ship. Fly through any edge to come around on the opposite side. The bronze hunter can follow through the same seam. The roaming scout banks away when it spots the hunter. If tagged, it holds for half a second and fires a short escape burn.
 - Tap a ship to sound a chord and send a wake through its neighbors. Each tap on the silk has its own attack, so quick taps can ring together.
 - Drag to draw a route. End on Work, Research, or About to open that section. On touchscreens, draw horizontally and scroll vertically.
 - With the canvas focused, use the arrow keys to draw, Enter to send, and Escape to pause or resume. The site also respects the system’s reduced-motion setting.

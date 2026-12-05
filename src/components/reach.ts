@@ -3,6 +3,7 @@
 export type Point={x:number;y:number};
 export type Vector=Point&{z:number};
 const tau=Math.PI*2;
+export const seamOffset=(delta:number,span:number)=>delta-Math.round(delta/span)*span;
 
 export function makeReach(w:number,h:number,distance:number,look:Point,time:number){
   // One downstream passage. Keep advancing while the bank slowly changes
@@ -37,17 +38,20 @@ export function makeReach(w:number,h:number,distance:number,look:Point,time:numb
     const cant=.27+.19*Math.sin(.79*s+time*.095);
     return {s,y,z,width,cant};
   }
-  function thread(slice:ReturnType<typeof section>,v:number,strain=0){
+  function worldThread(slice:ReturnType<typeof section>,v:number,strain=0){
     // A shallow camber and positive, bounded width keep the weave open.
     // Fine lateral threads tighten into selvedges without twisting across one another.
     const {s,y,z,width,cant}=slice;
     const camber=(1-v*v)*(.10+.055*Math.sin(s*.77));
     const ripple=.027*Math.sin(s*1.8+v*2.2-time*.48)+strain*.055;
-    return project({x:s+.12*v*width*Math.sin(s*.61),y:y+v*width*(.72+cant)+camber+ripple,
-      z:z+v*width*(.45+cant)-camber*.78});
+    return {x:s+.12*v*width*Math.sin(s*.61),y:y+v*width*(.72+cant)+camber+ripple,
+      z:z+v*width*(.45+cant)-camber*.78};
+  }
+  function thread(slice:ReturnType<typeof section>,v:number,strain=0){
+    return project(worldThread(slice,v,strain));
   }
   const radius=Math.max(9,w/focal*6);
-  return {x0,focal,project,unproject,section,thread,lo:x0-radius,hi:x0+radius};
+  return {x0,focal,project,unproject,section,thread,worldThread,lo:x0-radius,hi:x0+radius};
 }
 export type Reach=ReturnType<typeof makeReach>;
 const hash=(n:number)=>{const raw=Math.sin(n*71.3+1.2)*42751.9;return raw-Math.floor(raw);};
