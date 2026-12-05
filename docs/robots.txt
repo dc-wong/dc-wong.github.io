@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://dc-wong.github.io/sitemap.xml

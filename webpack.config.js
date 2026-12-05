@@ -64,7 +64,7 @@ module.exports = (env, argv) => {
             isDev ? 'style-loader' : MiniCssExtractPlugin.loader,
             {
               loader: 'css-loader',
-              options: { importLoaders: 1 } // let postcss run on @import'ed files
+              options: { importLoaders: 1, url: { filter: url => !url.startsWith('/assets/') } } // let postcss run on @import'ed files
             },
             'postcss-loader' // uses postcss.config.js (Tailwind + Autoprefixer)
           ]
