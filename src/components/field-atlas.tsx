@@ -1,318 +1,302 @@
 import React, {createContext,useContext,useEffect,useMemo,useRef,useState} from 'react';
-import {createPortal} from 'react-dom';
 import {useLocation} from 'react-router-dom';
-import {Current, Frame, Point} from './current';
+import {Current, Point} from './current';
 import {SilkStrings} from './silk-strings';
-import {MobilePilot,type TiltNotice} from './mobile-pilot';
-import {flightPoint} from './flight';
+import {bound,smooth} from './itinerary';
+import {prepareGlobeLayer,type GlobeLayer} from './globes';
+import {Lettering} from './lettering';
+import {mountRecordVista} from './record-vista';
 
 const Context=createContext<{current:Current;covered:boolean}|null>(null);
 export function FieldProvider({children,covered}:{children:React.ReactNode;covered:boolean}){
   const current=useMemo(()=>new Current(),[]);
   return <Context.Provider value={{current,covered}}>{children}</Context.Provider>;
 }
-function tether(el:Element|null,canvas:DOMRect,fallback:Point,edge:'first'|'last'='last'):Point{
-  if(!el)return fallback;
-  const range=document.createRange();range.selectNodeContents(el);
-  const rects=range.getClientRects(),r=edge==='last'?rects[rects.length-1]:rects[0];
-  if(!r)return fallback;
-  if(el.matches('.identity h1 span,.record-head h1 i'))return {x:r.left+r.width*.53-canvas.left,y:r.top+r.height*.75-canvas.top};
-  return {x:(edge==='last'?r.right:r.left)-canvas.left,y:r.bottom-canvas.top-r.height*.16};
-}
-function frameFor(el:HTMLCanvasElement,reduced:boolean):Frame{
+function frameFor(el:HTMLCanvasElement){
   const rect=el.getBoundingClientRect(),w=rect.width,h=rect.height;
-  const root=el.closest('.home-surface')!;
-  const travel=Math.max(1,document.documentElement.scrollHeight-window.innerHeight);
-  const distance=reduced?0:12*Math.min(1,Math.max(0,window.scrollY/travel));
-  const stops=Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-stop]')).map(a=>{
-    const r=a.querySelector('i')!.getBoundingClientRect();
-    return {name:a.textContent!.trim(),href:a.pathname,point:{x:r.left+r.width/2-rect.left,y:r.top+r.height/2-rect.top}};
-  });
-  return {w,h,distance,stops};
+  const root=el.closest<HTMLElement>('.home-surface')!;
+  const footer=root.querySelector('footer')!.getBoundingClientRect();
+  const viewport=window.innerHeight,travel=Math.max(1,footer.bottom+window.scrollY-viewport);
+  return {w,h,travel};
+}
+
+type Scene={element:HTMLElement;title:Lettering;exposure?:number};
+function reveal(root:HTMLElement,scenes:Scene[],frame:ReturnType<typeof frameFor>,distance:number,compact:boolean){
+  const {w,h}=frame,chapters=scenes.length-1;
+  const portrait=w<=760&&h>w;
+  const u=distance/12;
+  const launch=1-smooth((u-.006)/.039);
+  if(root.style.getPropertyValue('--launch')!==String(launch)){
+    root.style.setProperty('--launch',String(launch));
+    root.toggleAttribute('data-departed',launch<.1);
+  }
+  for(let i=0;i<scenes.length;i++){
+    const {element:scene,title}=scenes[i];
+    const offset=(u-i/chapters)*chapters;
+    // Give the carrier and the fold a clear field between questions.
+    const exposure=bound((.42-Math.abs(offset))/.221);
+    let t=exposure;
+    if(i===1)t=Math.min(t,smooth((u-.142)/.033));
+    if(i===2)t=Math.min(t,smooth((u-.343)/.044));
+    if(i===3)t=Math.min(t,1-smooth((u-.614)/.042));
+    if(i===5)t=Math.min(t,smooth((u-.951)/.033));
+    if(i===4)t=Math.min(t,smooth((u-.737)/.043));
+    if(portrait&&i===3)t=Math.min(t,smooth((u-.538)/.042));
+    if(t===scenes[i].exposure)continue;
+    scenes[i].exposure=t;
+    if(!compact)title.reveal(smooth(t*1.24));
+    scene.toggleAttribute('data-away',t<.08);
+    scene.style.setProperty('--exposure',String(smooth(t)));
+    scene.style.setProperty('--copy',String(smooth((t-.2)/.65)));
+    scene.style.setProperty('--stamp',String(smooth(t*1.55)));
+  }
 }
 
 export function WorldGround(){
   const {current,covered}=useContext(Context)!;
   const {pathname}=useLocation();
-  const ref=useRef<HTMLCanvasElement>(null),front=useRef<HTMLCanvasElement>(null);
-  const scoutButton=useRef<HTMLButtonElement>(null);
-  const pilot=useMemo(()=>new MobilePilot(),[]);
-  const [drawing,setDrawing]=useState(false);
-  const [notice,setNotice]=useState<TiltNotice>('hidden');
+  const ref=useRef<HTMLCanvasElement>(null);
+  const skyCanvas=useRef<HTMLCanvasElement>(null);
+  const planetCanvas=useRef<HTMLCanvasElement|undefined>(undefined);
+  const layer=useRef<GlobeLayer>(undefined);
   const [hint,setHint]=useState('');
+  // One WebGL surface moves between the flight and the open reader. Its
+  // context and uploaded planet maps survive navigation in both directions.
   useEffect(()=>{
-    const el=ref.current!,ctx=el.getContext('2d',{alpha:false}),near=front.current!;
-    const surface=near.getContext('2d');
-    if(!ctx||covered)return;
-    const root=el.closest('.home-surface')!;
-    const scroller=window;
-    const strings=new SilkStrings();
-    let pendingNote:Point|null=null,mouseStrike:false|'ship'|'silk'=false;
-    let lastTap=-Infinity;
-    const otherFingers=new Map<number,Point>();
-    let multiTouch=false;
-    const strike=(p:Point,padding:number)=>{
-      if(current.poke(p)){strings.chord(p);return 'ship';}
-      if(current.touchesSilk(p,padding)){strings.pluck(p,true);return 'silk';}
-      return false;
+    const planets=planetCanvas.current=document.createElement('canvas');
+    planets.className='planets';
+    planets.setAttribute('aria-hidden','true');
+    const notify=()=>ref.current?.dispatchEvent(new Event('surface'));
+    let cancel:(()=>void)|undefined;
+    const restore=()=>{
+      cancel=prepareGlobeLayer(planets,renderer=>{
+        layer.current=renderer;
+        if(!renderer)current.itinerary.budget.software();
+        current.itinerary.invalidate();
+        notify();
+      });
     };
+    const lost=(e:Event)=>{
+      e.preventDefault();cancel?.();layer.current=undefined;notify();
+    };
+    restore();
+    planets.addEventListener('webglcontextlost',lost);
+    planets.addEventListener('webglcontextrestored',restore);
+    return ()=>{
+      cancel?.();layer.current?.dispose();layer.current=undefined;planets.remove();
+      planets.removeEventListener('webglcontextlost',lost);
+      planets.removeEventListener('webglcontextrestored',restore);
+    };
+  },[current]);
+  useEffect(()=>current.itinerary.load(()=>ref.current?.dispatchEvent(new Event('surface'))),[current]);
+  useEffect(()=>{
+    const el=ref.current!,ctx=el.getContext('2d');
+    const planets=planetCanvas.current!,sky=skyCanvas.current!.getContext('2d',{alpha:false})!;
+    if(!ctx)return;
+    if(covered)return mountRecordVista(current,pathname,planets,layer,el);
+    el.before(planets);
+    const root=el.closest<HTMLElement>('.home-surface')!;
     const media=matchMedia('(prefers-reduced-motion: reduce)');
-    const touch=matchMedia('(pointer: coarse)');
-    let boxes:DOMRect[]=[];
-    let frame:Frame,job=0,last=0,dirty=true,frozen=false,pointer:number|null=null,draft:Point[]=[];
-    let start:Point|null=null,visible=true,disposed=false;
-    let cameraDistance:number|undefined;
-    let armed:Point|null=null,finishTimer=0,continuing=false,fromCopy=false;
-    const stops=Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-stop]'));
-    const stopAt=(point:Point)=>{
-      const rect=el.getBoundingClientRect(),x=rect.left+point.x*rect.width,y=rect.top+point.y*rect.height;
-      return stops.find(a=>{const r=a.getBoundingClientRect();return x>=r.left-5&&x<=r.right+5&&y>=r.top-5&&y<=r.bottom+5;});
-    };
-    const mark=(stop?:HTMLAnchorElement)=>{stops.forEach(a=>a.toggleAttribute('data-arriving',a===stop));};
-    let arrivalTimer=0;
-    const dispatch=(points:Point[],dragged:boolean,openStop=true)=>{
-      window.clearTimeout(arrivalTimer);
-      mark();
-      const tip=points[points.length-1],target=stopAt(tip);
-      if(dragged&&target&&openStop){target.focus({preventScroll:true});target.click();return;}
-      const visible=frame.stops.filter(s=>s.point.y>0&&s.point.y<frame.h&&s.point.x>0&&s.point.x<frame.w);
-      const dist=(s:typeof visible[number])=>Math.hypot(s.point.x-tip.x*frame.w,s.point.y-tip.y*frame.h);
-      const destination=visible.sort((a,b)=>dist(a)-dist(b))[0];
-      const course:Point[]=[];
-      const addLeg=(from:Point,to:Point)=>{
-        const a={x:from.x*frame.w,y:from.y*frame.h},b={x:to.x*frame.w,y:to.y*frame.h};
-        const bend=Math.min(Math.hypot(b.x-a.x,b.y-a.y)*.25,frame.h*.085);
-        const phase=.48*Math.sin(from.x*7+to.y*5);
-        for(let i=1;i<=24;i++){
-          const p=flightPoint(a,b,i/24,bend,phase);
-          course.push({x:p.x/frame.w,y:p.y/frame.h});
-        }
-      };
-      course.push(...points);
-      if(destination){
-        addLeg(tip,{x:destination.point.x/frame.w,y:destination.point.y/frame.h});
-        mark(stops.find(a=>a.pathname===destination.href));
-        arrivalTimer=window.setTimeout(()=>mark(),3800);
-      }else if(!dragged){
-        // Begin at the click even when every named stop has scrolled away.
-        const span=Math.min(frame.w*.32,220)/frame.w;
-        addLeg(tip,{x:tip.x+(tip.x<.5?span:-span),y:tip.y+(tip.y<.5?.085:-.085)});
+    const scenes:Scene[]=Array.from(root.querySelectorAll<HTMLElement>('[data-scene]'),(element,i)=>({
+      element,title:new Lettering(element.querySelector<HTMLElement>('.lettering')!,[.62,.76,.23,.21,.72,.39][i])
+    }));
+    const resetTitles=()=>{
+      for(const scene of scenes){
+        const {title,element}=scene;
+        scene.exposure=undefined;
+        title.reset();
+        if(media.matches){element.removeAttribute('data-away');element.style.removeProperty('--exposure');}
       }
-      current.write(course);
     };
+    const strings=new SilkStrings();
+    const otherFingers=new Map<number,Point>();
+    const touch=matchMedia('(pointer: coarse)');
+    let frame:ReturnType<typeof frameFor>,job=0,last=0,dirty=true,frozen=false;
+    let visible=true,disposed=false;
+    let press:{id:number;start:Point;grabbed:boolean;moved:boolean}|undefined;
+    let cameraDistance:number|undefined,velocity=0,previousScroll=-1;
+    const budget=current.itinerary.budget;
+    let activeUntil=0,wasActive=false;
     const draw=(now:number)=>{
       job=0;
-      if(document.hidden||!visible)return;
-      if(dirty){
-        frame=frameFor(el,media.matches);dirty=false;
-        const base=el.getBoundingClientRect();
-        boxes=touch.matches?[]:Array.from(root.querySelectorAll('.identity h1 em,.outlook h2 em,.folio-index h3,.footer-hello em')).flatMap(node=>{
-          const r=node.getBoundingClientRect();return r.top<base.bottom&&r.bottom>base.top?[new DOMRect(r.left-base.left,r.top-base.top,r.width,r.height)]:[];
-        });
-      }
+      if(disposed||document.hidden||!visible)return;
+      const scroll=window.scrollY;
+      const refresh=dirty||previousScroll!==scroll;
+      previousScroll=scroll;
+      const measured=dirty;
+      if(measured){frame=frameFor(el);dirty=false;}
       if(!frame||!frame.w||!frame.h)return;
-      const flying=touch.matches&&pilot.engaged;
-      if(!last||now-last>=32||(media.matches&&!flying)||frozen){
-        // Changing a canvas dimension discards its bitmap. Resize only before
-        // painting so a layout notification cannot present an empty frame.
-        const ratio=Math.min(devicePixelRatio||1,touch.matches?1.25:1.6);
-        const width=Math.round(frame.w*ratio),height=Math.round(frame.h*ratio);
-        if(el.width!==width)el.width=width;
-        if(el.height!==height)el.height=height;
-        const dt=last?Math.min(.09,(now-last)/1000):0;
-        const cameraBlend=1-Math.exp(-dt*12);
-        if(!media.matches&&!frozen&&dt)current.step(dt);
-        if(!frozen&&(!media.matches||flying))current.advanceHunter(dt);
-        current.scout=touch.matches?pilot.frame(scoutButton.current!,frame.w,frame.h,frozen?0:dt,!media.matches,current.hunterContact):null;
-        last=now;ctx.setTransform(el.width/frame.w,0,0,el.height/frame.h,0,0);
-        const target=frame.distance;
-        if(cameraDistance===undefined||media.matches||frozen)cameraDistance=target;
-        else cameraDistance+=(target-cameraDistance)*cameraBlend;
-        current.paint(ctx,{...frame,distance:cameraDistance},false,draft);
-        if(surface&&!touch.matches){
-          if(near.width!==width)near.width=width;
-          if(near.height!==height)near.height=height;
-          surface.setTransform(width/frame.w,0,0,height/frame.h,0,0);
-          current.foreground(surface,boxes,frame.w,frame.h,false);
+      const u=bound(scroll/frame.travel),chapters=scenes.length-1;
+      const target=12*(media.matches?Math.round(u*chapters)/chapters:u);
+      const moving=refresh||cameraDistance!==target;
+      const active=moving||!!press||now<activeUntil;
+      const interval=last?now-last:0;
+      const continuous=!frozen&&!media.matches;
+      // Ambient motion can coast. Never make a scroll, drag, or wake-up
+      // wait for an ambient frame, even on the lowest setting.
+      if(!continuous||moving||!last||interval>=(active?13:budget.idleInterval)){
+        const elapsed=Math.max(0,interval/1000);
+        const lowered=active&&wasActive&&budget.observe(interval);
+        wasActive=active;
+        if(lowered)resetTitles();
+        if(measured||lowered||!last){
+          budget.resize(frame.w,frame.h,sky,planets,ctx);
+          current.itinerary.invalidate();
+        }
+        const dt=Math.min(.09,elapsed);
+        if(continuous&&dt)current.step(dt);
+        last=now;
+        if(cameraDistance===undefined||!continuous){
+          cameraDistance=target;velocity=0;
+        }else{
+          // Exact critically damped response. A wheel detent has an onset,
+          // a continuous velocity and a coast, even at variable refresh rates.
+          const rate=touch.matches?21:15;
+          const offset=cameraDistance-target;
+          const drive=velocity+offset*rate,falloff=Math.exp(-rate*elapsed);
+          velocity=(velocity-drive*elapsed*rate)*falloff;
+          cameraDistance=target+(offset+drive*elapsed)*falloff;
+          if(Math.abs(cameraDistance-target)<.0001&&Math.abs(velocity)<.003){
+            cameraDistance=target;velocity=0;
+          }
+        }
+        if((moving||lowered)&&!media.matches)reveal(root,scenes,frame,cameraDistance,budget.compact);
+        current.paint(ctx,sky,layer.current,{...frame,distance:cameraDistance});
+        if(current.hand&&!press){
+          const cursor=current.cursor(current.hand);
+          if(el.style.cursor!==cursor)el.style.cursor=cursor;
         }
       }
-      if(!frozen&&(!media.matches||touch.matches&&pilot.engaged))job=requestAnimationFrame(draw);
+      if(continuous)job=requestAnimationFrame(draw);
     };
-    const schedule=()=>{if(!job&&!document.hidden&&visible)job=requestAnimationFrame(draw);};
+    const schedule=()=>{
+      if(!disposed&&!job&&!document.hidden&&visible)job=requestAnimationFrame(draw);
+    };
+    const interact=()=>{activeUntil=performance.now()+550;schedule();};
     const measure=()=>{dirty=true;schedule();};
-    const resize=new ResizeObserver(measure);resize.observe(el);resize.observe(root);
+    el.addEventListener('surface',schedule);
+    const resize=new ResizeObserver(()=>{resetTitles();measure();});resize.observe(el);resize.observe(root);
     const intersect=new IntersectionObserver(([v])=>{visible=v.isIntersecting;last=0;if(visible)schedule();else{cancelAnimationFrame(job);job=0;}});intersect.observe(el);
-    const change=()=>{dirty=true;cancelAnimationFrame(job);job=0;last=0;schedule();};
-    const pos=(e:PointerEvent)=>{const r=el.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};};
+    const change=()=>{
+      root.toggleAttribute('data-flight',!media.matches);
+      if(media.matches)root.removeAttribute('data-departed');
+      resetTitles();cameraDistance=undefined;dirty=true;cancelAnimationFrame(job);job=0;last=0;schedule();
+    };
+    const pos=(e:PointerEvent)=>({x:bound(e.clientX/frame.w),y:bound(e.clientY/frame.h)});
     const clearInput=()=>{
-      clearTimeout(finishTimer);
-      mouseStrike=false;pendingNote=null;pointer=null;start=null;armed=null;draft=[];continuing=false;
-      setDrawing(false);schedule();
+      if(press)current.release(true);
+      press=undefined;otherFingers.clear();el.style.cursor='';
     };
-    const send=(points:Point[],dragged:boolean,openStop=true)=>{
-      if(!frame){cancelAnimationFrame(job);draw(performance.now());}
-      if(!frame)return;
-      if(dragged)dispatch(points,true,openStop);
-      else{
-        const p=points[0],hit=mouseStrike||strike(p,touch.matches?29:19);
-        const now=performance.now();
-        if(hit==='silk'&&now-lastTap<380)current.pulse(p);
-        else if(hit!=='ship')dispatch(points,false,openStop);
-        lastTap=now;
-      }
-      if(media.matches||frozen)current.step(.55);
-      schedule();
+    const tap=(p:Point,padding:number)=>{
+      if(current.poke(p))strings.chord(p);
+      else if(current.touchesSilk(p,padding)){strings.pluck(p,true);current.pulse(p);}
+      else if(current.hail(p))strings.chord(p);
+      if(media.matches||frozen)current.step(.42);
+      interact();
     };
+    const travel=(a:Point,b:Point)=>Math.hypot((a.x-b.x)*frame.w,(a.y-b.y)*frame.h);
     const down=(e:PointerEvent)=>{
+      if(e.button!==0||!frame||e.target!==el)return;
+      const p=pos(e);
       if(!e.isPrimary){
-        if(e.pointerType==='touch'&&(pointer!==null||otherFingers.size>0)&&e.target instanceof Element&&!e.target.closest('a,button,dialog')){
-          otherFingers.set(e.pointerId,pos(e));multiTouch=true;
-        }
+        if(e.pointerType==='touch')otherFingers.set(e.pointerId,p);
         return;
       }
-      if(e.button!==0||pointer!==null||!(e.target instanceof Element))return;
-      if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.clientX>=document.documentElement.clientWidth)return;
-      if(e.target.closest('button,input,textarea,select,summary,dialog,[contenteditable="true"]')){clearInput();return;}
-      clearTimeout(finishTimer);clearTimeout(arrivalTimer);mark();
-      if(e.target.closest('a')){clearInput();return;}
-      fromCopy=Boolean(e.target.closest('p,h1,h2,h3,li'));
-      const pressed=pos(e);
-      if(e.pointerType==='mouse')mouseStrike=strike(pressed,19);
-      multiTouch=false;continuing=Boolean(!mouseStrike&&armed&&draft.length>1&&performance.now()-lastTap>380);
-      start=continuing?armed:pressed;armed=null;pointer=e.pointerId;
-      if(!continuing)draft=[start!];
-      // Capture the bare canvas. Text and links keep their native selection
-      // and click targets; window-level move/up finish those strokes too.
-      if(e.target===el)el.setPointerCapture(e.pointerId);
-      schedule();
+      if(press)return;
+      const grabbed=current.grab(p,e.pointerType==='touch');
+      press={id:e.pointerId,start:p,grabbed,moved:false};
+      if(grabbed)el.style.cursor='grabbing';
+      el.setPointerCapture(e.pointerId);
+      interact();
     };
     const move=(e:PointerEvent)=>{
-      if(!e.isPrimary||e.pointerType==='touch'&&multiTouch)return;
+      if(!e.isPrimary||!frame)return;
       const p=pos(e);
       if(e.pointerType!=='touch')current.hand=p;
-      if((pointer===e.pointerId&&start)||(armed&&e.pointerType==='mouse')){
-        if(e.pointerType==='touch'&&start&&draft.length===1){
-          const dx=Math.abs(p.x-start.x)*el.clientWidth,dy=Math.abs(p.y-start.y)*el.clientHeight;
-          if(Math.max(dx,dy)<9)return;
-          if(dy>=dx){clearInput();return;}
+      if(press?.id===e.pointerId){
+        if(!press.moved){
+          const dx=Math.abs(p.x-press.start.x)*frame.w,dy=Math.abs(p.y-press.start.y)*frame.h;
+          if(Math.hypot(dx,dy)<(e.pointerType==='touch'?8:4))return;
+          // Let the browser claim vertical pans and pinch gestures.
+          if(e.pointerType==='touch'&&(dy>dx||otherFingers.size))return;
+          press.moved=true;
         }
-        const prev=draft[draft.length-1]||armed||start!;
-        if(Math.hypot((p.x-prev.x)*el.clientWidth,(p.y-prev.y)*el.clientHeight)>=(armed&&draft.length<2?8:2)){
-          if(pointer===e.pointerId&&current.touchesSilk(p,e.pointerType==='touch'?29:19)){
-            if(e.pointerType==='touch'&&!strings.ready)pendingNote=p;
-            else strings.pluck(p,draft.length===1);
-          }
-          if(!draft.length)draft.push(prev);
-          if(draft.length===1)setDrawing(true);
-          if(draft.length>=512)draft=draft.filter((_,i)=>i%2===0);
-          draft.push(p);mark(stopAt(p));
-          if(armed){
-            clearTimeout(finishTimer);
-            finishTimer=window.setTimeout(()=>{send(draft,true,false);clearInput();},460);
-          }
-        }
+        if(press.grabbed)current.drag(p);
+        else if(current.touchesSilk(p,e.pointerType==='touch'?28:18))strings.pluck(p,false);
       }
-      schedule();
+      if(media.matches&&!press&&current.hand)el.style.cursor=current.cursor(current.hand);
+      else interact();
     };
     const end=(e:PointerEvent)=>{
       const other=otherFingers.get(e.pointerId);
       if(other){
         otherFingers.delete(e.pointerId);
-        const tip=pos(e);
-        if(e.type==='pointerup'&&Math.hypot((tip.x-other.x)*el.clientWidth,(tip.y-other.y)*el.clientHeight)<9){
-          strike(tip,29);schedule();
-        }
+        if(e.type==='pointerup'&&travel(other,pos(e))<9)tap(other,29);
         return;
       }
-      if(pointer!==e.pointerId)return;
-      if(e.type!=='pointerup'||!start){mark();clearInput();return;}
-      const tip=pos(e),length=Math.hypot((tip.x-start.x)*el.clientWidth,(tip.y-start.y)*el.clientHeight);
-      if(multiTouch&&length>=9){clearInput();return;}
-      if(e.pointerType==='touch'&&draft.length===1&&length>=9&&
-        Math.abs(tip.y-start.y)*el.clientHeight>=Math.abs(tip.x-start.x)*el.clientWidth){clearInput();return;}
-      const dragged=continuing||draft.length>1||length>=(e.pointerType==='touch'?9:3);
-      const selection=window.getSelection();
-      if(!(dragged&&fromCopy&&selection&&!selection.isCollapsed)){
-        if(dragged&&pendingNote)strings.pluck(pendingNote,true);
-        send(dragged?[...draft,tip]:[tip],dragged);
-        clearInput();
-        if(!dragged&&e.pointerType==='mouse')armed=tip;
-      }else clearInput();
+      if(press?.id!==e.pointerId)return;
+      const {moved,start,grabbed}=press;
+      const up=e.type==='pointerup',tip=pos(e),finger=e.pointerType==='touch';
+      const click=up&&!moved&&travel(start,tip)<(finger?9:5);
+      if(grabbed&&up&&moved)current.drag(tip);
+      current.release(!up||!moved||frozen||media.matches);
+      press=undefined;el.style.cursor='';
+      if(click)tap(start,finger?29:19);
+      interact();
     };
-    const scroll=()=>{if(armed)clearInput();measure();};
-    const pointToLink=(e:Event)=>{
+    const scroll=()=>{if(press)clearInput();interact();};
+    const focusChapter=(e:Event)=>{
       const target=e.target;
       const link=target instanceof Element?target.closest('a,summary'):null;
       if(!link||!root.contains(link))return;
-      const rect=el.getBoundingClientRect(),p=tether(link,rect,{x:0,y:0});
-      current.link={x:p.x/rect.width,y:p.y/rect.height};
-      current.visit(link.getAttribute('href')||link.textContent||'');
-      schedule();
+      // A fixed link cannot trigger the browser's normal scroll-into-view.
+      // Tab to its document stop, then show that shot without a fly-through.
+      if(link.matches(':focus-visible')&&!media.matches&&frame){
+        const scene=link.closest('[data-scene]');
+        const i=scene?scenes.findIndex(item=>item.element===scene):0;
+        if((scene&&scene.hasAttribute('data-away'))||(!scene&&root.hasAttribute('data-departed'))){
+          cameraDistance=undefined;
+          window.scrollTo({top:i*frame.travel/(scenes.length-1),behavior:'instant'});measure();
+        }
+      }
     };
-    const releaseLink=(e:Event)=>{
-      if(e.target instanceof Element&&e.target.closest('a,summary')){current.link=null;schedule();}
-    };
-    const leave=()=>{current.hand=null;current.link=null;schedule();};
+    const leave=()=>{current.hand=null;el.style.cursor='';interact();};
     const keyboard=(e:KeyboardEvent)=>{
       if(e.key==='Escape'){clearInput();frozen=!frozen;change();return;}
       if(!frame)return;
-      const lastPoint=draft[draft.length-1]||{x:.4,y:.5};
-      const shifts:Record<string,Point>={ArrowLeft:{x:-.045,y:0},ArrowRight:{x:.045,y:0},ArrowUp:{x:0,y:-.045},ArrowDown:{x:0,y:.045}};
-      const step=shifts[e.key];
-      if(step){e.preventDefault();if(!draft.length)draft=[lastPoint];draft.push({x:Math.max(0,Math.min(1,lastPoint.x+step.x)),y:Math.max(0,Math.min(1,lastPoint.y+step.y))});}
-      else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(current.touchesSilk(lastPoint))strings.pluck(lastPoint,true);dispatch(draft.length>1?draft:[lastPoint],draft.length>1);draft=[];if(media.matches||frozen)current.step(.55);}
-      schedule();
+      const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
+      if(dx&&current.turn(dx))e.preventDefault();
+      else if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(current.signalPoint(),19);}
+      interact();
     };
-    const blur=()=>{setHint('');if(pointer===null&&!armed)draft=[];schedule();};
-    const ready=()=>{if(disposed||!el.isConnected)return;measure();};
+    const blur=()=>{setHint('');interact();};
+    const ready=()=>{if(disposed||!el.isConnected)return;resetTitles();measure();};
     document.fonts.ready.then(ready);
     window.addEventListener('pointerdown',down,true);window.addEventListener('pointermove',move,{passive:true,capture:true});
     window.addEventListener('touchend',strings.retryGesture,{passive:true});window.addEventListener('click',strings.retryGesture);
     window.addEventListener('blur',clearInput);
     window.addEventListener('pointerup',end,true);window.addEventListener('pointercancel',end,true);el.addEventListener('lostpointercapture',end);
     el.addEventListener('keydown',keyboard);el.addEventListener('blur',blur);
-    root.addEventListener('pointerleave',leave);root.addEventListener('pointerover',pointToLink);root.addEventListener('focusin',pointToLink);
-    root.addEventListener('pointerout',releaseLink);root.addEventListener('focusout',releaseLink);
-    scroller.addEventListener('scroll',scroll,{passive:true});document.addEventListener('visibilitychange',change);media.addEventListener('change',change);
-    let detachPilot:(()=>void)|undefined;
-    const bindPilot=()=>{
-      detachPilot?.();
-      detachPilot=touch.matches?pilot.bind(scoutButton.current!,schedule,setNotice):undefined;
-      if(!touch.matches)setNotice('hidden');
-      current.scout=null;change();
-    };
-    touch.addEventListener('change',bindPilot);
+    root.addEventListener('pointerleave',leave);root.addEventListener('focusin',focusChapter);
+    window.addEventListener('scroll',scroll,{passive:true});document.addEventListener('visibilitychange',change);media.addEventListener('change',change);
     window.visualViewport?.addEventListener('resize',measure);
-    current.link=null;bindPilot();
+    change();
     return()=>{
-      detachPilot?.();current.scout=null;touch.removeEventListener('change',bindPilot);
+      resetTitles();el.removeEventListener('surface',schedule);
       window.visualViewport?.removeEventListener('resize',measure);
-      disposed=true;strings.close();window.clearTimeout(arrivalTimer);mark();cancelAnimationFrame(job);intersect.disconnect();resize.disconnect();current.hand=null;current.link=null;
+      disposed=true;strings.close();clearInput();cancelAnimationFrame(job);intersect.disconnect();resize.disconnect();current.hand=null;
       window.removeEventListener('pointerdown',down,true);window.removeEventListener('pointermove',move,true);
       window.removeEventListener('touchend',strings.retryGesture);window.removeEventListener('click',strings.retryGesture);
-      window.removeEventListener('blur',clearInput);clearTimeout(finishTimer);
+      window.removeEventListener('blur',clearInput);
       window.removeEventListener('pointerup',end,true);window.removeEventListener('pointercancel',end,true);el.removeEventListener('lostpointercapture',end);
       el.removeEventListener('keydown',keyboard);el.removeEventListener('blur',blur);
-      root.removeEventListener('pointerleave',leave);root.removeEventListener('pointerover',pointToLink);root.removeEventListener('focusin',pointToLink);
-      root.removeEventListener('pointerout',releaseLink);root.removeEventListener('focusout',releaseLink);
-      scroller.removeEventListener('scroll',scroll);document.removeEventListener('visibilitychange',change);media.removeEventListener('change',change);
+      root.removeEventListener('pointerleave',leave);root.removeEventListener('focusin',focusChapter);
+      window.removeEventListener('scroll',scroll);document.removeEventListener('visibilitychange',change);media.removeEventListener('change',change);
     };
-  },[current,covered,pathname,pilot]);
-  // The last child reserves the bar’s own height below the footer links.
-  const surface=!covered&&notice!=='hidden'?ref.current?.closest('.home-surface'):null;
-  return <><div className="world-ground">
-    <canvas ref={ref} className={'current-canvas'+(drawing?' drawing':'')} tabIndex={0} aria-label="Conduct the current. Tap a sail to stir its school. Click and move, or drag, to draw. End a drag on a named stop to open it. Arrow keys draw, Enter sends, Escape pauses motion." onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))setHint('Arrow keys draw · Enter sends · Escape pauses');}}/>
-    <button type="button" ref={scoutButton} className="scout-ship" aria-label="Scout ship. Tap for motion controls or drag to steer."><i aria-hidden="true"><b/></i></button>
+  },[current,covered,pathname]);
+  return <div className="world-ground">
+    <canvas aria-hidden="true" className="sky" ref={skyCanvas}/>
+    <canvas ref={ref} className="current-canvas" tabIndex={0} aria-label="Drag Earth or Mars to spin it, move a ship, or turn an orbital ring. Tap to send a signal, launch an elevator, or play the silk. Left and right turn Earth or Mars, Enter sends, Escape pauses motion." onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))setHint('Left and right rotate · Enter signals · Escape pauses');}}/>
     {hint&&<small className="key-hint">{hint}</small>}
-  </div>
-  {surface&&createPortal(<aside className="tilt-invite" aria-label="Optional motion controls">
-    <p aria-live="polite">{notice==='unavailable'
-      ? 'Motion access is off. You can still drag the little blue ship.'
-      : <>Thanks for visiting on mobile! Want to steer a little Easter egg by tilt? Your motion readings stay on this device. I never save or send them.</>}</p>
-    <div>
-      {notice!=='unavailable'&&<button type="button" className="tilt-enable" disabled={notice==='pending'} onClick={()=>pilot.requestTilt?.()}>{notice==='pending'?'Waiting for permission…':'Enable tilt'}</button>}
-      <button type="button" disabled={notice==='pending'} onClick={()=>{pilot.dismissNotice();setNotice('hidden');}}>{notice==='unavailable'?'Got it':'Not now'}</button>
-    </div>
-  </aside>,surface)}
-  <canvas ref={front} aria-hidden="true" className="near-filaments"/></>;
+  </div>;
 }

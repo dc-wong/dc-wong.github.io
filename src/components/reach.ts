@@ -1,89 +1,126 @@
-// The loom extends in world space. Camera travel selects a length of it;
-// neither edge of the cloth ends at the edge of the display.
 export type Point={x:number;y:number};
 export type Vector=Point&{z:number};
-const tau=Math.PI*2;
-export const seamOffset=(delta:number,span:number)=>delta-Math.round(delta/span)*span;
 
-export function makeReach(w:number,h:number,distance:number,look:Point,time:number){
-  // One downstream passage. Keep advancing while the bank slowly changes
-  // elevation and the camera turns toward the neighboring reach.
-  const u=Math.min(1,Math.max(0,distance/12)),s=u*u*(3-2*u);
-  const x0=16.4*(.48*u+.52*s)+look.x*.023;
-  const cameraY=-.18+.43*Math.sin(Math.PI*u)-.92*s+look.y*.018;
-  const cameraZ=1.24*s;
-  const yaw=.25*s+.21*Math.sin(Math.PI*u);
-  const pitch=-.055*Math.sin(Math.PI*u)+.145*s;
-  const roll=-.026-.052*Math.sin(Math.PI*u)+.048*s;
+// East, south and the outward normal at the terrain map's central meridian.
+export function meridian(world:Vector,eye:Vector){
+  const x=world.x-eye.x,y=world.y-eye.y,z=world.z-eye.z;
+  const horizontal=Math.hypot(x,z),d=Math.hypot(horizontal,y);
+  const east={x:z/horizontal,y:0,z:-x/horizontal};
+  const south={x:-x*y/(horizontal*d),y:horizontal/d,z:-z*y/(horizontal*d)};
+  return [east,south,{x:-x/d,y:-y/d,z:-z/d}];
+}
+
+// Each row begins with its position in the journey. Cubic Hermite tangents
+// in scroll distance preserve velocity between unevenly spaced shots.
+export function track(progress:number,shots:number[][]){
+  let i=0;
+  while(i<shots.length-2&&progress>shots[i+1][0])i++;
+  const a=shots[i],b=shots[i+1],before=shots[i-1]||a,after=shots[i+2]||b;
+  const span=b[0]-a[0],t=Math.min(1,Math.max(0,(progress-a[0])/span));
+  const values=[];
+  for(let j=1;j<a.length;j++){
+    const start=(b[j]-before[j])*span/(b[0]-before[0]);
+    const end=(after[j]-a[j])*span/(after[0]-a[0]);
+    values.push(a[j]+(b[j]-a[j])*t*t*(3-2*t)+t*(1-t)*((1-t)*start-t*end));
+  }
+  return values;
+}
+
+// One coordinate system for the camera, bodies, stations and traffic. +Y points
+// down. Distances are compressed for a flight that fits in a few screens.
+export const earth={x:5.48,y:13.93,z:9.07,radius:14};
+export const moon={x:-35.1,y:-9.23,z:49.4,radius:6};
+export const mars={x:-92.2,y:-4.07,z:107.9,radius:9.35};
+export const crossing=.744;
+const flight=[
+  // Flight distance, position, heading, pitch, bank.
+  [0,     0,     0,     0,     .454,    0,    -.016],
+  [.052, .43,   -.28,  3.24,  .31,    .081, -.117],
+  [.107,-1.0,  -1.16,  6.41,  -.254,   .044, -.281],
+  [.174,-5.43, -3.61, 10.67,  -.862,  -.093, -.385],
+  [.24,-10.42, -5.91, 14.73, -1.002,  -.194, -.247],
+  [.323,-17.05,-8.07, 21.01,  -.644,  -.209, -.041],
+  [.41,-23.34, -9.92, 29.64,  -.137,  -.14,   .125],
+  [.49,-26.84,-11.12, 37.21,  -.098,  -.094,  .164],
+  [.546,-27.6,-11.48, 42.92,  -.035,  -.012,  .036],
+  [.596,-27.81,-11.53,48.24,  -.256,   .022, -.206],
+  [.652,-30.01,-11.19,54.17,  -.589,   .018, -.355],
+  [.706,-34.46,-10.84,58.47,  -.846,   .044, -.134],
+  [crossing,-37.9,-10.7,61.3, -.885,   .036, -.029],
+  [.767,-40.76,-10.57,63.65, -.975,   .01,    .049],
+  [.809,-52.6, -10.18,73.6, -1.186,  -.008,   .156],
+  [.863,-68.2, -10.11,85.6, -1.115,  -.034,   .22],
+  [.917,-80.35,-11.45,94.8,  -.939,  -.01,    .137],
+  [.96, -85.04,-12.82,99.7,  -.793,   .024,   .059],
+  [1,   -87.38,-13.55,102.56, -.732,   .008,   .014]
+];
+
+export function courseAt(s:number):Vector{
+  const [x,y,z]=track(s,flight);
+  return {x,y,z};
+}
+
+function axes(yaw:number,pitch:number,roll:number){
   const cr=Math.cos(roll),sr=Math.sin(roll),cy=Math.cos(yaw),sy=Math.sin(yaw);
   const cp=Math.cos(pitch),sp=Math.sin(pitch);
-  const focal=Math.max(w*.63,h*.84);
-  function project(p:Vector):Vector {
-    const dx=p.x-x0,dy=p.y-cameraY,dz=p.z-cameraZ;
-    const x=dx*cy-dz*sy,forward=dx*sy+dz*cy;
-    const y=dy*cp-forward*sp,z=Math.max(.45,dy*sp+forward*cp);
-    return {x:w*.50+(x*cr-y*sr)*focal/z,y:h*.49+(x*sr+y*cr)*focal/z,z};
+  const right={x:cr*cy+sr*sy*sp,y:-sr*cp,z:-cr*sy+sr*cy*sp};
+  const down={x:sr*cy-cr*sy*sp,y:cr*cp,z:-sr*sy-cr*cy*sp};
+  const forward={x:sy*cp,y:sp,z:cy*cp};
+  return {right,down,forward};
+}
+
+export function routePoint(s:number,rightOffset:number,downOffset:number,along=0):Vector{
+  const [x,y,z,yaw,pitch,roll]=track(s,flight);
+  const {right,down,forward}=axes(yaw,pitch,roll);
+  return {x:x+right.x*rightOffset+down.x*downOffset+forward.x*along,
+    y:y+right.y*rightOffset+down.y*downOffset+forward.y*along,
+    z:z+right.z*rightOffset+down.z*downOffset+forward.z*along};
+}
+export const gateCenter=courseAt(crossing);
+export const gateRadius=2.34;
+// A tall view looks further above the local horizon to leave room for copy.
+const phoneFraming=[
+  [0,.025,-.066],[.112,.04,-.055],[.2,.28,-.264],[.295,.13,-.11],
+  [.41,-.242,-.195],[.505,-.267,-.142],[.59,-.104,-.215],
+  [.676,-.08,-.03],[crossing,0,0],[.814,.313,-.154],[.89,.16,-.08],[1,.05,-.05]
+];
+
+export function makeReach(w:number,h:number,distance:number,look:Point,time:number,compact=false){
+  const u=Math.min(1,Math.max(0,distance/12));
+  const [x,y,z,bearing,elevation,bank]=track(u,flight);
+  const portrait=Math.min(1,Math.max(0,(1.13-w/h)*1.9));
+  const [pan,tilt]=track(u,phoneFraming);
+  const yaw=bearing+pan*portrait+look.x*.226;
+  const pitch=elevation+tilt*portrait+look.y*.175;
+  const roll=bank+look.x*.097;
+  const {right,down,forward}=axes(yaw,pitch,roll);
+  const eye={x:x+right.x*look.x*.64+down.x*look.y*.42,
+    y:y+right.y*look.x*.64+down.y*look.y*.42,z:z+right.z*look.x*.64+down.z*look.y*.42};
+  const focal=Math.max(w*.625,h*.787);
+  const centerX=w*.5,centerY=h*.49;
+  function camera(p:Vector):Vector{
+    const dx=p.x-eye.x,dy=p.y-eye.y,dz=p.z-eye.z;
+    return {x:dx*right.x+dy*right.y+dz*right.z,
+      y:dx*down.x+dy*down.y+dz*down.z,z:dx*forward.x+dy*forward.y+dz*forward.z};
+  }
+  // A stereographic wide lens keeps every planetary limb circular all the way
+  // to the edge of the viewport. The sky uses the inverse of the same lens.
+  function scale(p:Vector){
+    const q=camera(p);
+    return 2*focal/Math.max(.001,Math.sqrt(q.x*q.x+q.y*q.y+q.z*q.z)+q.z);
+  }
+  function project(p:Vector){
+    const q=camera(p);
+    const zoom=2*focal/Math.max(.001,Math.sqrt(q.x*q.x+q.y*q.y+q.z*q.z)+q.z);
+    return {x:centerX+q.x*zoom,y:centerY+q.y*zoom,z:q.z,scale:zoom};
   }
   function unproject(p:Point,depth:number):Vector{
-    const px=(p.x-w*.50)*depth/focal,py=(p.y-h*.49)*depth/focal;
-    const x=px*cr+py*sr,up=py*cr-px*sr;
-    const y=up*cp+depth*sp,forward=depth*cp-up*sp;
-    return {x:x0+x*cy+forward*sy,y:cameraY+y,z:cameraZ+forward*cy-x*sy};
+    const a=(p.x-centerX)/(2*focal),b=(p.y-centerY)/(2*focal);
+    const zoom=2*depth/(1-a*a-b*b);
+    return {x:eye.x+a*zoom*right.x+b*zoom*down.x+depth*forward.x,
+      y:eye.y+a*zoom*right.y+b*zoom*down.y+depth*forward.y,
+      z:eye.z+a*zoom*right.z+b*zoom*down.z+depth*forward.z};
   }
-  function section(s:number){
-    const a=s*.70+.14*Math.sin(s*.42);
-    const y=.20-.67*Math.sin(a-.54)+.22*Math.cos(s*1.14-.32)+.035*Math.sin(a-time*.24);
-    const z=3.63+.85*Math.sin(s*.51-.96)+.48*Math.cos(s*.83-.52);
-    const width=.24+.15*(1+Math.cos(s*.85-.64))+.085*Math.cos(s*.48);
-    const cant=.27+.19*Math.sin(.79*s+time*.095);
-    return {s,y,z,width,cant};
-  }
-  function worldThread(slice:ReturnType<typeof section>,v:number,strain=0){
-    // A shallow camber and positive, bounded width keep the weave open.
-    // Fine lateral threads tighten into selvedges without twisting across one another.
-    const {s,y,z,width,cant}=slice;
-    const camber=(1-v*v)*(.10+.055*Math.sin(s*.77));
-    const ripple=.027*Math.sin(s*1.8+v*2.2-time*.48)+strain*.055;
-    return {x:s+.12*v*width*Math.sin(s*.61),y:y+v*width*(.72+cant)+camber+ripple,
-      z:z+v*width*(.45+cant)-camber*.78};
-  }
-  function thread(slice:ReturnType<typeof section>,v:number,strain=0){
-    return project(worldThread(slice,v,strain));
-  }
-  const radius=Math.max(9,w/focal*6);
-  return {x0,focal,project,unproject,section,thread,worldThread,lo:x0-radius,hi:x0+radius};
+  return {u,time,eye,right,down,forward,yaw,pitch,roll,focal,centerX,centerY,camera,scale,project,unproject,compact};
 }
 export type Reach=ReturnType<typeof makeReach>;
-const hash=(n:number)=>{const raw=Math.sin(n*71.3+1.2)*42751.9;return raw-Math.floor(raw);};
-
-export function distantLight(c:CanvasRenderingContext2D,reach:Reach,w:number,h:number,light:boolean,time:number){
-  const first=Math.floor(reach.lo),last=Math.ceil(reach.hi);
-  for(let cell=first;cell<=last;cell++)for(let i=0;i<32;i++){
-    const n=cell*37+i;
-    const p=reach.project({x:cell+hash(n+53),y:(hash(n+117)-.5)*14,z:4+hash(n+23)*22});
-    if(p.x<0||p.x>w||p.y<0||p.y>h)continue;
-    c.fillStyle=(light?'rgba(124,87,60,':'rgba(227,211,180,')+(.12+hash(n+65)*.34)+')';
-    c.fillRect(p.x,p.y,Math.max(.6,1.6- p.z*.04),1);
-    // A few fixed distant light sources resolve through the dust. Their
-    // diffraction stays still while the much closer travelers cross them.
-    const magnitude=hash(n+197);
-    if(magnitude>.966){
-      const strength=(magnitude-.966)/.034,twinkle=.84+.16*Math.sin(time*.46+n);
-      const r=(3.8+6*strength)*twinkle;
-      const glow=c.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
-      glow.addColorStop(0,light?'#8e756787':'#fff3dfdf');
-      glow.addColorStop(.18,light?'#987d693a':n%2?'#eac8b957':'#cec6ff64');glow.addColorStop(1,'#baa9e000');
-      c.fillStyle=glow;c.fillRect(p.x-r,p.y-r,r*2,r*2);
-      if(strength>.38){
-        c.strokeStyle=light?'#92857b60':'#e8d9cd8a';c.lineWidth=.62;c.beginPath();
-        c.moveTo(p.x-r*.70,p.y);c.lineTo(p.x+r*.70,p.y);
-        c.moveTo(p.x,p.y-r*.49);c.lineTo(p.x,p.y+r*.49);c.stroke();
-      }
-    }
-  }
-}
-
-export function selvage(v:number,s:number,t:number){
-  // A slight fan between alternate bundles catches the light along the bias.
-  return v+.032*(1-v*v)*Math.sin(v*tau*2+s*.68-t*.12);
-}

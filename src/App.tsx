@@ -11,7 +11,7 @@ import { Colophon, Masthead, Portfolio } from './components/portfolio';
 import './modal.css';
 import './portfolio.css';
 
-const homeDescription = 'David Wong, Agentic Engineer. Everyone with a good idea deserves an army of agents to help bring it to life.';
+const homeDescription = 'Everyone with a good idea deserves an army of agents to help bring it to life.';
 
 function modalTitle(path: string) {
   if (/^\/work\/?$/.test(path)) return 'Work';
@@ -27,17 +27,33 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const lastHomeHash = useRef<string | undefined>(undefined);
+  const dialogOrigin = useRef<number | null>(null);
   const destination=redirects[location.pathname.replace(/\/$/,'')];
   const modalOpen=location.pathname!=='/' && !destination;
 
   useEffect(() => {
     if(destination){navigate(destination,{replace:true});return;}
-    if (!modalOpen) {
-      if (location.hash && location.hash !== lastHomeHash.current) {
-        document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' });
+    if (modalOpen) {
+      if (lastHomeHash.current !== undefined && dialogOrigin.current === null) {
+        // Chromium can start a smooth scroll while moving focus into the dialog.
+        // Stop it here so the flight stays still, including on a hashless home.
+        dialogOrigin.current = window.scrollY;
+        window.scrollTo({ top: dialogOrigin.current, behavior: 'instant' });
       }
-      lastHomeHash.current = location.hash;
+      return;
     }
+    const origin = dialogOrigin.current;
+    dialogOrigin.current = null;
+    if (origin !== null && location.hash === lastHomeHash.current) {
+      // Back can start a fresh jump to the old fragment after popstate.
+      // Cancel it before paint and return to the line that opened the dialog.
+      const frame = requestAnimationFrame(() => window.scrollTo({ top: origin, behavior: 'instant' }));
+      return () => cancelAnimationFrame(frame);
+    }
+    if (location.hash && location.hash !== lastHomeHash.current) {
+      document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' });
+    }
+    lastHomeHash.current = location.hash;
   }, [destination, modalOpen, location.hash, navigate]);
 
   // Every internal content link shares the same dialog. Replacing links within
@@ -63,7 +79,7 @@ export default function App() {
     <div className="home-surface">
       <a className="skip-link" href="#main">Skip to content</a><WorldGround/><Masthead/><Portfolio/><Colophon/>
     </div>
-    {!modalOpen && <Meta title="Agentic Engineer" description={homeDescription}/>}
+    {!modalOpen && <Meta description={homeDescription}/>}
     {modalOpen && <DetailModal title={modalTitle(location.pathname)} path={location.pathname} onClose={closeModal}>
       <Routes>
         <Route path="/work/" element={<Work/>}/><Route path="/work/:slug/" element={<ProjectDetail/>}/>

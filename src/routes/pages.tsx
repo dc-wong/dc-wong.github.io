@@ -2,7 +2,7 @@ import React from 'react';
 import { useParams } from 'react-router-dom';
 import { experience, notes, profile, projects, publications } from '../content/site';
 import { dossierSections, workflows } from '../content/dossiers';
-import { Citation, Links, RecordPage, Section } from '../components/record';
+import { Citation, Links, RecordFigure, RecordPage, Section } from '../components/record';
 
 export function Work(){
   return <RecordPage title="Work" kicker="Engineering & design" summary="I build software for people with difficult jobs. These are some of the places that work has taken me.">
@@ -14,13 +14,10 @@ export function ProjectDetail(){
   const {slug}=useParams();const p=projects.find(i=>i.slug===slug);if(!p)return <NotFound/>;
   const path='/work/'+p.slug+'/',note=notes.find(n=>n.related===path);
   const flow=workflows[p.slug];
-  const figure=p.figure?<figure className="prototype-figure">
-    <img src={p.figure.src} alt={p.figure.alt} width="602" height="918"/>
-    <figcaption>MILO arm prototype</figcaption>
-  </figure>:undefined;
-  return <RecordPage title={p.title} kicker={p.category} summary={p.summary} figure={figure}>
+  return <RecordPage title={p.title} heading={p.slug==='milo'?'MILO':undefined} kicker={p.category} summary={p.summary}>
     <Links items={[{href:'/work/',label:'All work'},...p.links]}/>
     {dossierSections[p.slug].map(s=><Section key={s.heading} title={s.heading}>{s.paragraphs.map(t=><p key={t}>{t}</p>)}</Section>)}
+    {p.figure&&<RecordFigure src={p.figure.src} alt={p.figure.alt} width={602} height={918} caption="MILO arm prototype"/>}
     {flow&&<Section title={flow.title}>{flow.steps.map(step=><details key={step.label}><summary>{step.label}</summary><p>{step.detail}</p></details>)}</Section>}
     {note&&<Links items={[{label:note.title,href:'/writing/'+note.slug+'/'}]}/>}
   </RecordPage>;
@@ -32,7 +29,7 @@ export function Research(){
   </RecordPage>;
 }
 export function About(){
-  return <RecordPage kicker="David Wong · Chicago" title="About me" summary="I want to see what a person with a good idea can do when the distance between imagining it and trying it gets very short.">
+  return <RecordPage kicker="David Wong · Chicago" title="About me" heading={<>About <em>me</em></>} summary="I want to see what a person with a good idea can do when the distance between imagining it and trying it gets very short.">
     <Section title="What's worth building"><p>I build with AI because it lets me follow a question all the way to a working thing. The interesting part comes when someone else gets their hands on it. Where do they hesitate? What do they try that I never thought of?</p><p>That’s what ties together the agents, the data systems, and the little world on this page. I care about the person on the other side of the interface.</p></Section>
     <Section title="Right now"><p>I study biomedical engineering at Northwestern, with minors in computer science and economics. My work has taken me from medical imaging experiments with radiologists to software for scientists and infrastructure teams.</p><Links items={[{href:'/work/',label:'Work'},{href:'/research/',label:'Research'},{href:profile.resume,label:'Résumé'}]}/></Section>
     <Section title="Write to me"><Links items={[{href:'mailto:'+profile.email,label:profile.email},{href:profile.github,label:'GitHub'},{href:profile.linkedin,label:'LinkedIn'}]}/></Section>

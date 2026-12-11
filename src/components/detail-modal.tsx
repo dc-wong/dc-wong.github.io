@@ -1,4 +1,6 @@
 import React, { useEffect, useRef } from 'react';
+import { Navigation } from './portfolio';
+import { recordScene } from './record-vista';
 
 /** Native dialog supplies focus containment and makes the page behind it inert. */
 export function DetailModal({ title, path, onClose, children }: {
@@ -27,7 +29,7 @@ export function DetailModal({ title, path, onClose, children }: {
     const reader=body.current!;
     const updateProgress=()=>{
       const travel=reader.scrollHeight-reader.clientHeight;
-      dialog.current?.style.setProperty('--read',String(travel>0?Math.min(1,Math.max(0,reader.scrollTop/travel)):1));
+      dialog.current?.style.setProperty('--read',String(travel>0?Math.min(1,Math.max(0,reader.scrollTop/travel)):0));
     };
     reader.scrollTo({ top: 0, behavior: 'instant' });
     closeButton.current?.focus({ preventScroll: true });
@@ -42,7 +44,7 @@ export function DetailModal({ title, path, onClose, children }: {
   }, [path]);
 
   return <>
-    <dialog ref={dialog} className="detail-modal" aria-labelledby="detail-modal-title" aria-modal="true"
+    <dialog ref={dialog} className="detail-modal" aria-label={title} aria-modal="true"
       onKeyDown={event => {
         if (event.key !== 'Tab') return;
         const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex]')).filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0);
@@ -54,9 +56,14 @@ export function DetailModal({ title, path, onClose, children }: {
       onCancel={event => { event.preventDefault(); onClose(); }}
       onPointerDown={event => { backdropPress.current = event.target === event.currentTarget; }}
       onClick={event => { if (backdropPress.current && event.target === event.currentTarget) onClose(); backdropPress.current = false; }}>
-      <header className="detail-modal-toolbar"><h2 id="detail-modal-title">{title}</h2><button ref={closeButton} type="button" onClick={onClose} aria-label="Close details"><span>Close</span><span aria-hidden="true">×</span></button></header>
+      <header className="detail-modal-toolbar">
+        <button className="folio-monogram" type="button" onClick={onClose} aria-label="Return to David Wong’s homepage">dw<span>.</span></button>
+        <Navigation section={recordScene(path).section}/>
+        <button className="detail-close" ref={closeButton} type="button" onClick={onClose} aria-label="Close details"><span>Close</span></button>
+        <div className="reading-progress" aria-hidden="true"/>
+      </header>
       <div ref={body} className="detail-modal-body" tabIndex={0} role="region" aria-label={`${title} content`}>{children}</div>
     </dialog>
-    <noscript><style>{'.detail-modal { display: flex; position: relative; margin: 24px auto; max-height: none; } .detail-modal-toolbar button, .home-surface { display: none; } .detail-modal-body { overflow: visible; }'}</style><a href="/">Return home</a></noscript>
+    <noscript><style>{'.detail-modal { display: block; position: relative; margin: 0 auto; height:auto; max-height:none; } .detail-modal-toolbar button, .home-surface, .record-vista { display:none; } .detail-modal-body { overflow:visible; container-type:normal; } .record-opening { min-height:0; }'}</style><a href="/" style={{color:'var(--cream)'}}>Return home</a></noscript>
   </>;
 }
